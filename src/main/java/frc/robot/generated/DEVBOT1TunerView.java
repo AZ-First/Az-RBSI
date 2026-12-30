@@ -13,7 +13,7 @@ public final class DEVBOT1TunerView implements TunerView {
   }
 
   @Override
-  public SwerveDrivetrainConstants drivetrain() {
+  public SwerveDrivetrainConstants<?> drivetrain() {
     return DEVBOT1TunerConstants.DrivetrainConstants;
   }
 

@@ -49,7 +49,7 @@ public class Vision extends VirtualSubsystem {
 
   // Declare the Vision IO
   private final VisionIO[] io;
-  private final VisionIOInputsAutoLogged[] inputs;
+  private final VisionIO.VisionIOInputs[] inputs;
 
   /** Vision Consumer definition */
   @FunctionalInterface
@@ -107,9 +107,9 @@ public class Vision extends VirtualSubsystem {
     this.consumer = consumer;
     this.io = io;
 
-    this.inputs = new VisionIOInputsAutoLogged[io.length];
+    this.inputs = new VisionIO.VisionIOInputs[io.length];
     for (int i = 0; i < io.length; i++) {
-      inputs[i] = new VisionIOInputsAutoLogged();
+      inputs[i] = new VisionIO.VisionIOInputs();
     }
 
     this.lastAcceptedTsPerCam = new double[io.length];
@@ -160,6 +160,7 @@ public class Vision extends VirtualSubsystem {
       // Read camera inputs
       for (int i = 0; i < io.length; i++) {
         io[i].updateInputs(inputs[i]);
+        inputs[i].centeredFieldPoses = !Logger.hasReplaySource();
         Logger.processInputs("Vision/Camera" + i, inputs[i]);
       }
 
@@ -195,7 +196,8 @@ public class Vision extends VirtualSubsystem {
         }
 
         // Loop over pose observations; move along if gating or pose-construction fail
-        for (var obs : obsArr) {
+        for (var observation : obsArr) {
+          var obs = inputs[cam].centeredFieldPoses ? observation : observation.fromBlueWallFrame();
           seen++;
 
           int[] tagIds = obs.usedTagIds();
@@ -419,9 +421,9 @@ public class Vision extends VirtualSubsystem {
 
     // Field bounds
     Pose3d p = obs.pose();
-    if (p.getX() < 0.0 || p.getX() > FieldConstants.aprilTagLayout.getFieldLength())
+    if (!(Math.abs(p.getX()) <= FieldConstants.fieldLength / 2.0))
       return new GateResult(false, "out of bounds field X");
-    if (p.getY() < 0.0 || p.getY() > FieldConstants.aprilTagLayout.getFieldWidth())
+    if (!(Math.abs(p.getY()) <= FieldConstants.fieldWidth / 2.0))
       return new GateResult(false, "out of bounds field Y");
 
     // Yaw gate; only meaningful for single-tag

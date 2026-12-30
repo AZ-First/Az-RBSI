@@ -29,7 +29,7 @@ import frc.robot.Constants;
 import frc.robot.Constants.PowerConstants;
 import frc.robot.util.PhoenixUtil;
 import frc.robot.util.RBSIEnum.CTREPro;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.Current;
@@ -107,9 +107,10 @@ public class FlywheelIOTalonFX implements FlywheelIO {
   public void updateInputs(FlywheelIOInputs inputs) {
     BaseStatusSignal.refreshAll(
         leaderPosition, leaderVelocity, leaderAppliedVolts, leaderCurrent, followerCurrent);
-    inputs.positionRad = Units.rotationsToRadians(leaderPosition.getValueAsDouble()) / kGearRatio;
+    inputs.positionRad =
+        UnitConversions.rotationsToRadians(leaderPosition.getValueAsDouble()) / kGearRatio;
     inputs.velocityRadPerSec =
-        Units.rotationsToRadians(leaderVelocity.getValueAsDouble()) / kGearRatio;
+        UnitConversions.rotationsToRadians(leaderVelocity.getValueAsDouble()) / kGearRatio;
     inputs.appliedVolts = leaderAppliedVolts.getValueAsDouble();
     inputs.currentAmps =
         new double[] {leaderCurrent.getValueAsDouble(), followerCurrent.getValueAsDouble()};
@@ -124,7 +125,7 @@ public class FlywheelIOTalonFX implements FlywheelIO {
   public void setVelocity(double velocityRadPerSec) {
     leader.setControl(
         velocityVoltageRequest
-            .withVelocity(Units.radiansToRotations(velocityRadPerSec) * kGearRatio)
+            .withVelocity(UnitConversions.radiansToRotations(velocityRadPerSec) * kGearRatio)
             .withEnableFOC(isCTREPro));
   }
 
@@ -132,7 +133,7 @@ public class FlywheelIOTalonFX implements FlywheelIO {
   public void setVelocityProfiled(double velocityRadPerSec) {
     leader.setControl(
         motionMagicVelocityRequest
-            .withVelocity(Units.radiansToRotations(velocityRadPerSec) * kGearRatio)
+            .withVelocity(UnitConversions.radiansToRotations(velocityRadPerSec) * kGearRatio)
             .withEnableFOC(isCTREPro));
   }
 

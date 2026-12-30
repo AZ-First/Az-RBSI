@@ -36,7 +36,7 @@ import frc.robot.subsystems.drive.SwerveConstants;
 import frc.robot.util.SparkUtil;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.math.controller.SimpleMotorFeedforward;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 
 /**
  * NOTE: To use the Spark Flex / NEO Vortex, replace all instances of "CANSparkMax" with
@@ -121,9 +121,11 @@ public class FlywheelIOSpark implements FlywheelIO {
 
   @Override
   public void updateInputs(FlywheelIOInputs inputs) {
-    inputs.positionRad = Units.rotationsToRadians(encoder.getPosition().get(0.0) / kGearRatio);
+    inputs.positionRad =
+        UnitConversions.rotationsToRadians(encoder.getPosition().get(0.0) / kGearRatio);
     inputs.velocityRadPerSec =
-        Units.rotationsPerMinuteToRadiansPerSecond(encoder.getVelocity().get(0.0) / kGearRatio);
+        UnitConversions.rotationsPerMinuteToRadiansPerSecond(
+            encoder.getVelocity().get(0.0) / kGearRatio);
     inputs.appliedVolts = leader.getAppliedOutput().get(0.0) * leader.getBusVoltage().get(0.0);
     inputs.currentAmps =
         new double[] {leader.getOutputCurrent().get(0.0), follower.getOutputCurrent().get(0.0)};
@@ -150,7 +152,7 @@ public class FlywheelIOSpark implements FlywheelIO {
   public void setVelocity(double velocityRadPerSec) {
     double ffVolts = ff.calculate(velocityRadPerSec);
     pid.setSetpoint(
-        Units.radiansPerSecondToRotationsPerMinute(velocityRadPerSec) * kGearRatio,
+        UnitConversions.radiansPerSecondToRotationsPerMinute(velocityRadPerSec) * kGearRatio,
         ControlType.kVelocity,
         ClosedLoopSlot.kSlot0,
         ffVolts,

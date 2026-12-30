@@ -11,6 +11,7 @@ package frc.robot.commands;
 
 import frc.robot.Constants.DrivebaseConstants;
 import frc.robot.Constants.OperatorConstants;
+import frc.robot.FieldConstants;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.drive.SwerveConstants;
 import java.text.DecimalFormat;
@@ -29,7 +30,7 @@ import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.math.util.MathUtil;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 import org.wpilib.system.Timer;
 
 public final class DriveCommands {
@@ -221,9 +222,8 @@ public final class DriveCommands {
   }
 
   private static Rotation2d getAllianceRelativeHeading(Rotation2d heading) {
-    return MatchState.getAlliance().orElse(Alliance.BLUE) == Alliance.RED
-        ? heading.plus(Rotation2d.k180deg)
-        : heading;
+    return heading.minus(
+        FieldConstants.driverForwardHeading(MatchState.getAlliance().orElse(Alliance.BLUE)));
   }
 
   /***************************************************************************/
@@ -373,7 +373,7 @@ public final class DriveCommands {
                           "\tWheel Radius: "
                               + formatter.format(wheelRadius)
                               + " meters, "
-                              + formatter.format(Units.metersToInches(wheelRadius))
+                              + formatter.format(UnitConversions.metersToInches(wheelRadius))
                               + " inches");
                       drive.stop();
                     })))

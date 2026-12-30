@@ -18,6 +18,7 @@
 package frc.robot.subsystems.vision;
 
 import frc.robot.Constants;
+import frc.robot.FieldConstants;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -33,7 +34,7 @@ import org.wpilib.math.geometry.Quaternion;
 import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.geometry.Transform3d;
 import org.wpilib.math.geometry.Translation3d;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 
 /** Sweeps two simulated cameras in a grid of poses and writes a CSV of performance. */
 public class CameraSweepEvaluator {
@@ -107,8 +108,8 @@ public class CameraSweepEvaluator {
    * base x extra
    */
   private static Rotation3d composeCameraExtra(Rotation3d base, double yawDeg, double pitchDeg) {
-    double yaw = Units.degreesToRadians(yawDeg);
-    double pitch = Units.degreesToRadians(pitchDeg);
+    double yaw = UnitConversions.degreesToRadians(yawDeg);
+    double pitch = UnitConversions.degreesToRadians(pitchDeg);
 
     Quaternion qBase = base.getQuaternion();
 
@@ -136,11 +137,9 @@ public class CameraSweepEvaluator {
 
   /** Run a full sweep of candidate camera placements and write a CSV of results. */
   public void runFullSweep(String outputCsvPath) throws IOException {
-    // Example field bounds (meters) -- tune these for your field size
-    double[] fieldX = {
-      0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0
-    };
-    double[] fieldY = {0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5};
+    // Sample a centered half-meter grid, leaving clearance at the field edges.
+    double maxX = Math.floor(FieldConstants.fieldLength - 1.0) / 2.0;
+    double maxY = Math.floor(FieldConstants.fieldWidth - 1.0) / 2.0;
     double[] robotZ = {0.0};
 
     // Sweep robot yaw at each location (degrees)
@@ -171,14 +170,14 @@ public class CameraSweepEvaluator {
               + "mount0_idx,mount0_tx,mount0_ty,mount0_tz,mount0_qw,mount0_qx,mount0_qy,mount0_qz,"
               + "mount1_idx,mount1_tx,mount1_ty,mount1_tz,mount1_qw,mount1_qx,mount1_qy,mount1_qz\n");
 
-      for (double rx : fieldX) {
-        for (double ry : fieldY) {
+      for (double rx = -maxX; rx <= maxX; rx += 0.5) {
+        for (double ry = -maxY; ry <= maxY; ry += 0.5) {
           for (double rz : robotZ) {
             for (double rYaw : robotYawDeg) {
               Pose3d robotPose =
                   new Pose3d(
                       new Translation3d(rx, ry, rz),
-                      new Rotation3d(0.0, 0.0, Units.degreesToRadians(rYaw)));
+                      new Rotation3d(0.0, 0.0, UnitConversions.degreesToRadians(rYaw)));
 
               // Base camera poses from mount transforms (rotate with robot yaw)
               Pose3d cam1BasePose = robotPose.transformBy(rToC0);

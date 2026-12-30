@@ -1,0 +1,69 @@
+// Rebuild the pinned Systemcore alpha sources against WPILib 2027 beta.
+// The released alpha binary still links to the former wpimath Units class.
+configurations {
+    pathPlannerSources {
+        canBeConsumed = false
+        transitive = false
+    }
+}
+
+repositories {
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'PathPlanner'
+                url = uri('https://3015rangerrobotics.github.io/pathplannerlib/repo')
+            }
+        }
+        filter {
+            includeModule('com.pathplanner.lib', 'PathplannerLib-java')
+        }
+    }
+}
+
+dependencies {
+    pathPlannerSources 'com.pathplanner.lib:PathplannerLib-java:2027.0.0-alpha-4.1:sources@jar'
+    implementation('com.googlecode.json-simple:json-simple:1.1.1') {
+        transitive = false
+    }
+}
+
+def generatePathPlannerSources = tasks.register('generatePathPlannerSources', Sync) {
+    inputs.file(layout.projectDirectory.file('gradle/pathplanner-beta.gradle'))
+    from({ zipTree(configurations.pathPlannerSources.singleFile) }) {
+        include 'com/pathplanner/lib/**/*.java'
+        filesMatching('com/pathplanner/lib/path/PathConstraints.java') {
+            filter { String line ->
+                line.replace('org.wpilib.math.util.Units;', 'org.wpilib.math.util.UnitConversions;')
+                        .replace('Units.degreesToRadians(', 'UnitConversions.degreesToRadians(')
+            }
+        }
+        filesMatching('com/pathplanner/lib/config/RobotConfig.java') {
+            filter { String line ->
+                line.replace('DCMotor.getNEO(', 'DCMotor.getNeo(')
+            }
+        }
+        filesMatching('com/pathplanner/lib/util/swerve/SwerveSetpointGenerator.java') {
+            filter { String line ->
+                line.replace('RobotController.getInputVoltage()', 'RobotController.getBatteryVoltage()')
+                        // The beta kinematics methods return the new states instead of mutating them.
+                        .replace(
+                        'SwerveDriveKinematics.desaturateWheelVelocities(desiredModuleStates, maxSpeed);',
+                        'desiredModuleStates = SwerveDriveKinematics.desaturateWheelVelocities(desiredModuleStates, maxSpeed);'
+                        )
+                        .replace(
+                        'desiredModuleStates[m].optimize(prevSetpoint.moduleStates()[m].angle);',
+                        'desiredModuleStates[m] = desiredModuleStates[m].optimize(prevSetpoint.moduleStates()[m].angle);'
+                )
+            }
+        }
+    }
+    filteringCharset = 'UTF-8'
+    into layout.buildDirectory.dir('generated/sources/pathplanner/java')
+}
+
+sourceSets.main.java.srcDir(generatePathPlannerSources)
+
+tasks.named('jar') {
+    from('gradle/pathplanner-beta.gradle') { into 'backup/gradle' }
+}

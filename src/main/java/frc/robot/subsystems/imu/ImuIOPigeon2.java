@@ -29,7 +29,7 @@ import frc.robot.util.RBSICANBusRegistry;
 import java.util.Iterator;
 import java.util.Queue;
 import org.wpilib.math.geometry.Translation3d;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.LinearAcceleration;
@@ -93,8 +93,8 @@ public class ImuIOPigeon2 implements ImuIO {
     inputs.connected = code.isOK();
 
     // Yaw / rate: Phoenix returns degrees and deg/s here; convert to radians
-    inputs.yawPositionRad = Units.degreesToRadians(yawSignal.getValueAsDouble());
-    inputs.yawRateRadPerSec = Units.degreesToRadians(yawRateSignal.getValueAsDouble());
+    inputs.yawPositionRad = UnitConversions.degreesToRadians(yawSignal.getValueAsDouble());
+    inputs.yawRateRadPerSec = UnitConversions.degreesToRadians(yawRateSignal.getValueAsDouble());
 
     // Accel: Phoenix returns "g" for these signals; convert to m/s/s
     inputs.linearAccel =
@@ -144,7 +144,7 @@ public class ImuIOPigeon2 implements ImuIO {
    */
   @Override
   public void zeroYawRad(double yawRad) {
-    pigeon.setYaw(Units.radiansToDegrees(yawRad));
+    pigeon.setYaw(UnitConversions.radiansToDegrees(yawRad));
   }
 
   /**
@@ -171,7 +171,7 @@ public class ImuIOPigeon2 implements ImuIO {
     int i = 0;
     while (i < n && itT.hasNext() && itY.hasNext()) {
       odomTsBuf[i] = itT.next();
-      odomYawRadBuf[i] = Units.degreesToRadians(itY.next());
+      odomYawRadBuf[i] = UnitConversions.degreesToRadians(itY.next());
       i++;
     }
 

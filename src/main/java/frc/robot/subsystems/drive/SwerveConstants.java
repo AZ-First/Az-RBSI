@@ -21,7 +21,7 @@ import frc.robot.subsystems.imu.ImuIO;
 import frc.robot.subsystems.imu.ImuIOPigeon2;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 
 /**
  * Holds the proper set of drive constants given the type of drive
@@ -116,7 +116,7 @@ public class SwerveConstants {
         kDriveGearRatio = tuner.frontLeft().DriveMotorGearRatio;
         kSteerGearRatio = tuner.frontLeft().SteerMotorGearRatio;
         kPigeonCanbus = DrivebaseConstants.kPigeonCANBus;
-        kPigeonId = tuner.drivetrain().Pigeon2Id;
+        kPigeonId = tuner.drivetrain().PigeonId;
         kSteerInertia = tuner.frontLeft().SteerInertia;
         kDriveInertia = tuner.frontLeft().DriveInertia;
         kSteerFrictionVoltage = 0.0;
@@ -133,7 +133,8 @@ public class SwerveConstants {
         kFLDriveType = "kraken";
         kFLSteerType = "kraken";
         kFLEncoderType = "cancoder";
-        kFLEncoderOffset = -Units.rotationsToRadians(tuner.frontLeft().EncoderOffset) + Math.PI;
+        kFLEncoderOffset =
+            -UnitConversions.rotationsToRadians(tuner.frontLeft().EncoderOffset) + Math.PI;
         kFLDriveInvert = tuner.frontLeft().DriveMotorInverted;
         kFLSteerInvert = tuner.frontLeft().SteerMotorInverted;
         kFLEncoderInvert = tuner.frontLeft().EncoderInverted;
@@ -149,7 +150,7 @@ public class SwerveConstants {
         kFRDriveType = "kraken";
         kFRSteerType = "kraken";
         kFREncoderType = "cancoder";
-        kFREncoderOffset = -Units.rotationsToRadians(tuner.frontRight().EncoderOffset);
+        kFREncoderOffset = -UnitConversions.rotationsToRadians(tuner.frontRight().EncoderOffset);
         kFRDriveInvert = tuner.frontRight().DriveMotorInverted;
         kFRSteerInvert = tuner.frontRight().SteerMotorInverted;
         kFREncoderInvert = tuner.frontRight().EncoderInverted;
@@ -165,7 +166,8 @@ public class SwerveConstants {
         kBLDriveType = "kraken";
         kBLSteerType = "kraken";
         kBLEncoderType = "cancoder";
-        kBLEncoderOffset = -Units.rotationsToRadians(tuner.backLeft().EncoderOffset) + Math.PI;
+        kBLEncoderOffset =
+            -UnitConversions.rotationsToRadians(tuner.backLeft().EncoderOffset) + Math.PI;
         kBLDriveInvert = tuner.backLeft().DriveMotorInverted;
         kBLSteerInvert = tuner.backLeft().SteerMotorInverted;
         kBLEncoderInvert = tuner.backLeft().EncoderInverted;
@@ -181,7 +183,7 @@ public class SwerveConstants {
         kBRDriveType = "kraken";
         kBRSteerType = "kraken";
         kBREncoderType = "cancoder";
-        kBREncoderOffset = -Units.rotationsToRadians(tuner.backRight().EncoderOffset);
+        kBREncoderOffset = -UnitConversions.rotationsToRadians(tuner.backRight().EncoderOffset);
         kBRDriveInvert = tuner.backRight().DriveMotorInverted;
         kBRSteerInvert = tuner.backRight().SteerMotorInverted;
         kBREncoderInvert = tuner.backRight().EncoderInverted;
@@ -190,11 +192,10 @@ public class SwerveConstants {
         break;
 
       case YAGSL:
-        // TODO(2027): Re-enable the YagslConstants-backed mapping when YAGSL and its
-        // required vendordeps publish 2027/SystemCore-compatible releases. Restore
-        // the previous assignments for IMU type, gear ratios, CAN bus, module IDs,
-        // encoder offsets, inversion flags, and module positions.
-        throw new UnsupportedOperationException("YAGSL is disabled pending 2027-compatible deps");
+        // TODO(2027): Restore the mapping with beta-compatible vendordeps, regenerated
+        // deploy/swerve JSON, and a Systemcore-compatible gyro.
+        throw new UnsupportedOperationException(
+            "YAGSL requires beta-compatible dependencies, configuration, and gyro");
 
       default:
         throw new RuntimeException("Invalid Swerve Drive Type");
@@ -211,7 +212,8 @@ public class SwerveConstants {
               Math.hypot(kFLXPosMeters, kFLYPosMeters), Math.hypot(kFRXPosMeters, kFRYPosMeters)),
           Math.max(
               Math.hypot(kBLXPosMeters, kBLYPosMeters), Math.hypot(kBRXPosMeters, kBRYPosMeters)));
-  public static final double kDriveBaseRadiusInches = Units.metersToInches(kDriveBaseRadiusMeters);
+  public static final double kDriveBaseRadiusInches =
+      UnitConversions.metersToInches(kDriveBaseRadiusMeters);
 
   /** True when Phoenix signals must be refreshed separately for multiple networks. */
   public static final boolean kDrivebaseHasMultipleCANBuses =

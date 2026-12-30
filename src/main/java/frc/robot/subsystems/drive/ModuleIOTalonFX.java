@@ -40,7 +40,7 @@ import java.util.Queue;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.math.filter.Debouncer;
 import org.wpilib.math.geometry.Rotation2d;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 import org.wpilib.system.RobotController;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularVelocity;
@@ -295,15 +295,17 @@ public class ModuleIOTalonFX implements ModuleIO {
     inputs.turnEncoderConnected = turnEncoderConnectedDebounce.calculate(encStatus);
 
     // Update drive inputs
-    inputs.drivePositionRad = Units.rotationsToRadians(drivePosition.getValueAsDouble());
-    inputs.driveVelocityRadPerSec = Units.rotationsToRadians(driveVelocity.getValueAsDouble());
+    inputs.drivePositionRad = UnitConversions.rotationsToRadians(drivePosition.getValueAsDouble());
+    inputs.driveVelocityRadPerSec =
+        UnitConversions.rotationsToRadians(driveVelocity.getValueAsDouble());
     inputs.driveAppliedVolts = driveAppliedVolts.getValueAsDouble();
     inputs.driveCurrentAmps = driveCurrent.getValueAsDouble();
 
     // Update turn inputs
     inputs.turnAbsolutePosition = Rotation2d.fromRotations(turnAbsolutePosition.getValueAsDouble());
     inputs.turnPosition = Rotation2d.fromRotations(turnPosition.getValueAsDouble());
-    inputs.turnVelocityRadPerSec = Units.rotationsToRadians(turnVelocity.getValueAsDouble());
+    inputs.turnVelocityRadPerSec =
+        UnitConversions.rotationsToRadians(turnVelocity.getValueAsDouble());
     inputs.turnAppliedVolts = turnAppliedVolts.getValueAsDouble();
     inputs.turnCurrentAmps = turnCurrent.getValueAsDouble();
 
@@ -340,7 +342,7 @@ public class ModuleIOTalonFX implements ModuleIO {
       }
 
       outTs[i] = t.doubleValue();
-      outDriveRad[i] = Units.rotationsToRadians(driveRot.doubleValue());
+      outDriveRad[i] = UnitConversions.rotationsToRadians(driveRot.doubleValue());
       outTurn[i] = Rotation2d.fromRotations(turnRot.doubleValue());
     }
 
@@ -392,7 +394,7 @@ public class ModuleIOTalonFX implements ModuleIO {
    */
   @Override
   public void setDriveVelocity(double velocityRadPerSec) {
-    double velocityRotPerSec = Units.radiansToRotations(velocityRadPerSec);
+    double velocityRotPerSec = UnitConversions.radiansToRotations(velocityRadPerSec);
     double busVoltage = RobotController.getBatteryVoltage();
 
     // Compute the Feedforward voltage for CTRE UNLICENSED operation *****

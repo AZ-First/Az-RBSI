@@ -1,6 +1,9 @@
 {
-  "tags": [],
-  "field": {
+  "name": "none-welded",
+  "season": "custom",
+  "program": "frc",
+  "field-tags": [],
+  "field-dimensions": {
     "length": 16.541,
     "width": 8.069
   }

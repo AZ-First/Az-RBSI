@@ -3,10 +3,17 @@ package frc.robot.subsystems.drive;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.pathplanner.lib.auto.AutoBuilder;
+import com.pathplanner.lib.commands.PathPlannerAuto;
+import frc.robot.Constants;
+import frc.robot.Constants.AutoConstants;
+import frc.robot.FieldConstants;
 import frc.robot.subsystems.imu.Imu;
 import frc.robot.subsystems.imu.ImuIOSim;
+import frc.robot.util.RBSIEnum.AutoType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.wpilib.hardware.hal.HAL;
@@ -102,7 +109,37 @@ class DriveSubsystemTests {
   }
 
   @Test
-  void pathPlannerStartResetsWhenVisionIsMissingOrEstimatorIsUninitialized() {
+  void pathPlannerLoadsExampleAutoAndGeneratesItsTrajectory() throws Exception {
+    var autoTypeField = Constants.class.getDeclaredField("autoType");
+    autoTypeField.setAccessible(true);
+    Object previousAutoType = autoTypeField.get(null);
+    try {
+      autoTypeField.set(null, AutoType.PATHPLANNER);
+      new Drive(new Imu(new ImuIOSim()));
+      var selected = AutoBuilder.buildAutoChooser("Test").getSelected();
+      var auto = assertInstanceOf(PathPlannerAuto.class, selected);
+      assertEquals("Test", auto.getName());
+      Pose2d centeredStart = FieldConstants.fromBlueWallPose(auto.getStartingPose());
+      assertEquals(FieldConstants.fieldLength / 2.0 - 9.35, centeredStart.getX(), EPSILON);
+      assertEquals(FieldConstants.fieldWidth / 2.0 - 6.18, centeredStart.getY(), EPSILON);
+      assertEquals(-1.0, centeredStart.getRotation().getCos(), EPSILON);
+
+      var paths = PathPlannerAuto.getPathGroupFromAutoFile("Test");
+      assertEquals(1, paths.size());
+      var trajectory =
+          paths.getFirst().getIdealTrajectory(AutoConstants.kPathPlannerConfig).orElseThrow();
+      assertTrue(Double.isFinite(trajectory.getTotalTimeSeconds()));
+      assertTrue(trajectory.getTotalTimeSeconds() > 0.0);
+      assertEquals(8.18, trajectory.getEndState().pose.getX(), EPSILON);
+      assertEquals(6.18, trajectory.getEndState().pose.getY(), EPSILON);
+    } finally {
+      autoTypeField.set(null, previousAutoType);
+      AutoBuilder.resetForTesting();
+    }
+  }
+
+  @Test
+  void pathPlannerStartResetsWhenVisionIsMissingAndTreatsCenterAsValid() {
     Pose2d pathStart = new Pose2d(4.0, 6.0, Rotation2d.ZERO);
 
     assertEquals(
@@ -110,7 +147,7 @@ class DriveSubsystemTests {
         Drive.determinePathPlannerStartAction(
             new Pose2d(6.0, 6.0, Rotation2d.ZERO), pathStart, false, 0.5));
     assertEquals(
-        Drive.PathPlannerStartAction.RESET_TO_PATH_START,
+        Drive.PathPlannerStartAction.BLOCK_AUTO,
         Drive.determinePathPlannerStartAction(Pose2d.ZERO, pathStart, true, 0.5));
   }
 

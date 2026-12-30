@@ -20,7 +20,7 @@ import org.littletonrobotics.junction.AutoLogOutput;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.sysid.SysIdRoutine;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 import org.wpilib.system.RobotController;
 
 public class Flywheel extends RBSISubsystem {
@@ -76,7 +76,7 @@ public class Flywheel extends RBSISubsystem {
 
   /** Run closed loop at the specified velocity. */
   public void runVelocity(double velocityRPM) {
-    var velocityRadPerSec = Units.rotationsPerMinuteToRadiansPerSecond(velocityRPM);
+    var velocityRadPerSec = UnitConversions.rotationsPerMinuteToRadiansPerSecond(velocityRPM);
     io.setVelocity(velocityRadPerSec);
 
     // Log flywheel setpoint
@@ -87,7 +87,7 @@ public class Flywheel extends RBSISubsystem {
    * Run profiled/smoothed closed loop at the specified velocity, when supported by the IO layer.
    */
   public void runVelocityProfiled(double velocityRPM) {
-    var velocityRadPerSec = Units.rotationsPerMinuteToRadiansPerSecond(velocityRPM);
+    var velocityRadPerSec = UnitConversions.rotationsPerMinuteToRadiansPerSecond(velocityRPM);
     io.setVelocityProfiled(velocityRadPerSec);
 
     Logger.recordOutput("Flywheel/ProfiledSetpointRPM", velocityRPM);
@@ -139,7 +139,7 @@ public class Flywheel extends RBSISubsystem {
   /** Returns the current velocity in RPM. */
   @AutoLogOutput(key = "Mechanism/Flywheel")
   public double getVelocityRPM() {
-    return Units.radiansPerSecondToRotationsPerMinute(inputs.velocityRadPerSec);
+    return UnitConversions.radiansPerSecondToRotationsPerMinute(inputs.velocityRadPerSec);
   }
 
   /** Returns the current velocity in radians per second. */

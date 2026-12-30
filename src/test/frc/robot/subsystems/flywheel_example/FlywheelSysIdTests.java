@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.Test;
 import org.wpilib.command2.sysid.SysIdRoutine;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 
 class FlywheelSysIdTests {
 
@@ -32,10 +32,12 @@ class FlywheelSysIdTests {
     Flywheel flywheel = new Flywheel(io);
 
     flywheel.runVelocity(6000.0);
-    assertEquals(Units.rotationsPerMinuteToRadiansPerSecond(6000.0), io.velocityRadPerSec);
+    assertEquals(
+        UnitConversions.rotationsPerMinuteToRadiansPerSecond(6000.0), io.velocityRadPerSec);
 
     flywheel.runVelocityProfiled(3000.0);
-    assertEquals(Units.rotationsPerMinuteToRadiansPerSecond(3000.0), io.profiledVelocityRadPerSec);
+    assertEquals(
+        UnitConversions.rotationsPerMinuteToRadiansPerSecond(3000.0), io.profiledVelocityRadPerSec);
   }
 
   private static class RecordingFlywheelIO implements FlywheelIO {

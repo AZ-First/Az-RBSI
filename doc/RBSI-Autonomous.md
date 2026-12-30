@@ -18,6 +18,15 @@ Supported values:
 Autopilot is used as a teleop drive-to-pose helper and can also inspire custom
 autonomous commands.
 
+## Field coordinates
+
+Robot poses, pose resets, and RBSI telemetry use the WPILib 2027 centered field
+frame, with +X toward the blue alliance wall. The pinned PathPlanner and Choreo
+releases still read trajectories in their legacy blue-wall frame. Keep their
+path and navgrid files in the format their editors write. RBSI converts at the
+library boundaries, including starting poses, trajectory tracking, and
+PathPlanner field telemetry.
+
 ## Match Execution Flow
 
 RBSI follows the normal WPILib command-based lifecycle:
@@ -188,7 +197,7 @@ wrong.
 
 ## Running Characterization Commands
 
-When using PathPlanner mode, the auto chooser includes:
+On the Commands V2 branch, the manual and PathPlanner choosers include:
 
 - drive wheel radius characterization,
 - drive feedforward characterization,
