@@ -39,8 +39,11 @@ jobs:
   # ------------------------------------------------------------
   spotless:
     runs-on: ubuntu-latest
-    # Only run for PRs or pushes targeting main/develop
-    if: github.base_ref == 'main' || github.base_ref == 'develop' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
+    # Run for main/develop PRs and for pushes to the maintained branches.
+    if: >-
+      github.base_ref == 'main' || github.base_ref == 'develop' ||
+      github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop' ||
+      github.ref == 'refs/heads/commands_v3'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
