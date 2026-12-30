@@ -22,6 +22,7 @@ package frc.robot;
 import choreo.auto.AutoFactory;
 import choreo.auto.AutoRoutine;
 import choreo.auto.AutoTrajectory;
+import choreo.util.ChoreoAllianceFlipUtil;
 import com.pathplanner.lib.auto.AutoBuilder;
 import frc.robot.Constants.CANBuses;
 import frc.robot.Constants.Cameras;
@@ -52,7 +53,6 @@ import frc.robot.util.OverrideSwitches;
 import frc.robot.util.RBSICANBusRegistry;
 import frc.robot.util.RBSICANHealth;
 import frc.robot.util.RBSIController;
-import frc.robot.util.RBSIEnum.AutoType;
 import frc.robot.util.RBSIEnum.DriveStyle;
 import frc.robot.util.RBSIEnum.Mode;
 import frc.robot.util.RBSIPowerMonitor;
@@ -60,8 +60,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.function.DoubleSupplier;
-import org.littletonrobotics.junction.networktables.LoggedNetworkChooser;
-import org.littletonrobotics.junction.networktables.LoggedNetworkNumber;
 import org.photonvision.PhotonCamera;
 import org.photonvision.simulation.PhotonCameraSim;
 import org.photonvision.simulation.VisionSystemSim;
@@ -71,11 +69,13 @@ import org.wpilib.command2.button.CommandJoystick;
 import org.wpilib.command2.sysid.SysIdRoutine;
 import org.wpilib.driverstation.DriverStationErrors;
 import org.wpilib.driverstation.GenericHID;
-import org.wpilib.driverstation.NiDsXboxController;
+import org.wpilib.driverstation.XboxController;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Transform2d;
 import org.wpilib.system.Filesystem;
+import org.wpilib.tunable.Selectable;
+import org.wpilib.tunable.Tunables;
 import org.wpilib.util.Alert;
 import org.wpilib.util.Alert.Level;
 
@@ -123,26 +123,21 @@ public class RobotContainer {
   private List<RBSICANHealth> canHealth;
 
   /** Dashboard inputs ***************************************************** */
-  // AutoChoosers for both supported path planning types
-  private final LoggedNetworkChooser<Command> autoChooserPathPlanner;
+  private final Selectable<Command> manualAutoChooser = new Selectable<>();
 
-  private final LoggedNetworkChooser<Command> autoChooserChoreo;
-  private final AutoFactory autoFactoryChoreo;
+  private final Selectable<Command> autoChooserPathPlanner;
 
-  private final LoggedNetworkChooser<DriveStyle> driveStyle =
-      new LoggedNetworkChooser<>("Drive Style");
+  private final Selectable<Command> autoChooserChoreo = new Selectable<>();
+
+  private final Selectable<DriveStyle> driveStyle = new Selectable<>();
 
   // Input estimated battery capacity (if full, use printed value)
   // AdvantageKit's logged input preserves the selected value during replay.
   private final DoubleSupplier batteryCapacity =
-      Constants.isTuningMode()
-          ? new LoggedNetworkNumber("/Tuning/Battery Amp-Hours", 18.0)
-          : () -> 18.0;
+      Constants.isTuningMode() ? Tunables.addDouble("Tuning/Battery Amp-Hours", 18.0) : () -> 18.0;
   // EXAMPLE TUNABLE FLYWHEEL SPEED INPUT FROM DASHBOARD
   private final DoubleSupplier flywheelSpeedInput =
-      Constants.isTuningMode()
-          ? new LoggedNetworkNumber("/Tuning/Flywheel Speed", 1500.0)
-          : () -> 1500.0;
+      Constants.isTuningMode() ? Tunables.addDouble("Tuning/Flywheel Speed", 1500.0) : () -> 1500.0;
 
   // Alerts
   private final Alert aprilTagLayoutAlert = new Alert("aprilTagLayout", "", Level.LOW);
@@ -232,46 +227,38 @@ public class RobotContainer {
     // include ``m_drivebase``, as that is automatically monitored.
     m_power = new RBSIPowerMonitor(batteryCapacity, m_flywheel);
 
-    // Define PathPlanner named commands before any autos or paths are created.
-    defineAutoCommands();
-
-    // Set up the SmartDashboard Auto Chooser based on auto type
+    manualAutoChooser.addDefault("Do Nothing", Commands.none());
     switch (Constants.getAutoType()) {
-      case MANUAL:
-        // This is where the "Leave Auto" will go
-        // ...
-        // Set the others to null
+      case MANUAL -> {
         autoChooserPathPlanner = null;
-        autoChooserChoreo = null;
-        autoFactoryChoreo = null;
-        break;
+        registerCharacterizationOptions(manualAutoChooser);
+        Tunables.publish("Auto Choices", manualAutoChooser);
+      }
 
-      case PATHPLANNER:
-        autoChooserPathPlanner =
-            new LoggedNetworkChooser<>("Auto Choices", AutoBuilder.buildAutoChooser());
-        // Set the others to null
-        autoChooserChoreo = null;
-        autoFactoryChoreo = null;
-        break;
+      case PATHPLANNER -> {
+        autoChooserPathPlanner = AutoBuilder.buildAutoChooser();
+        registerCharacterizationOptions(autoChooserPathPlanner);
+        Tunables.publish("Auto Choices", autoChooserPathPlanner);
+      }
 
-      case CHOREO:
-        autoFactoryChoreo =
+      case CHOREO -> {
+        autoChooserPathPlanner = null;
+        ChoreoAllianceFlipUtil.setFlipper(
+            ChoreoAllianceFlipUtil.Flipper.rotatedAround(
+                FieldConstants.fieldLength, FieldConstants.fieldWidth));
+        AutoFactory autoFactoryChoreo =
             new AutoFactory(
-                m_drivebase::getPose,
-                m_drivebase::resetPose,
+                () -> FieldConstants.toBlueWallPose(m_drivebase.getPose()),
+                pose -> m_drivebase.resetPose(FieldConstants.fromBlueWallPose(pose)),
                 m_drivebase::followTrajectory,
                 true,
                 m_drivebase);
-        autoChooserChoreo = new LoggedNetworkChooser<>("Choreo Auto Choices");
         autoChooserChoreo.addDefault("Nothing", Commands.none());
-        autoChooserChoreo.add("twoPieceAuto", twoPieceAuto().cmd());
-        autoChooserPathPlanner = null;
-        break;
-
-      default:
-        // Then, throw the error
-        throw new RuntimeException(
-            "Incorrect AUTO type selected in Constants: " + Constants.getAutoType());
+        autoChooserChoreo.add("twoPieceAuto", twoPieceAuto(autoFactoryChoreo).cmd());
+        Tunables.publish("Choreo Auto Choices", autoChooserChoreo);
+      }
+      default ->
+          throw new IllegalStateException("Unexpected auto type: " + Constants.getAutoType());
     }
 
     // Get drive style from the Dashboard Chooser. The constant controls the boot default, and the
@@ -283,23 +270,16 @@ public class RobotContainer {
       }
     }
 
-    // Define SysIs Routines
-    definesysIdRoutines();
-    // Configure the button and trigger bindings
+    Tunables.publish("Drive Style", driveStyle);
+
     configureBindings();
-  }
-
-  /** Use this method to define your Autonomous commands for use with PathPlanner / Choreo */
-  private void defineAutoCommands() {
-
-    // NamedCommands.registerCommand("Zero", Commands.runOnce(() -> m_drivebase.zero()));
   }
 
   /**
    * Use this method to define your button->command mappings. Buttons can be created by
    * instantiating a {@link GenericHID} or one of its subclasses ({@link
-   * org.wpilib.driverstation.Joystick} or {@link NiDsXboxController}), and then passing it to a
-   * {@link org.wpilib.command2.button.JoystickButton}.
+   * org.wpilib.driverstation.Joystick} or {@link XboxController}), and then passing it to a {@link
+   * org.wpilib.command2.button.JoystickButton}.
    */
   private void configureBindings() {
 
@@ -410,30 +390,14 @@ public class RobotContainer {
     }
   }
 
-  /**
-   * Use this to pass the MANUAL SHOOT FUEL command to the main {@link Robot} class.
-   *
-   * @return the command to run in autonomous
-   */
+  /** Returns the autonomous command selected on the manual chooser. */
   public Command getManualAuto() {
-    // NOTE:
-    //
-    // For teams not using PathPlanner, this auto may be used to simply shoot the pre-loaded fuel
-    // into the HUB during AUTO.  Since shooters are beyond the scope of Az-RBSI, you will have to
-    // write your own command and call it here.
-
-    // Replace Commands.none() with your command that shoots fuel into the HUB.
-    return Commands.none();
+    return manualAutoChooser.getSelected();
   }
 
-  /**
-   * Use this to pass the autonomous command to the main {@link Robot} class.
-   *
-   * @return the command to run in autonomous
-   */
+  /** Returns the autonomous command selected from the PathPlanner chooser. */
   public Command getAutonomousCommandPathPlanner() {
-    // Use the ``autoChooser`` to define your auto path from the SmartDashboard
-    return autoChooserPathPlanner.get();
+    return autoChooserPathPlanner.getSelected();
   }
 
   /**
@@ -442,7 +406,7 @@ public class RobotContainer {
    * @return the command to run in autonomous
    */
   public Command getAutonomousCommandChoreo() {
-    return autoChooserChoreo.get();
+    return autoChooserChoreo.getSelected();
   }
 
   /** Updates the alerts. */
@@ -469,60 +433,50 @@ public class RobotContainer {
     return m_vision;
   }
 
-  /**
-   * Set up the SysID routines from AdvantageKit
-   *
-   * <p>NOTE: These are currently only accessible with Constants.AutoType.PATHPLANNER
-   */
-  private void definesysIdRoutines() {
-    if (Constants.getAutoType() == AutoType.PATHPLANNER) {
-      // Drivebase characterization
-      autoChooserPathPlanner.add(
-          "Drive Wheel Radius Characterization",
-          DriveCommands.wheelRadiusCharacterization(m_drivebase));
-      autoChooserPathPlanner.add(
-          "Drive Simple FF Characterization",
-          DriveCommands.feedforwardCharacterization(m_drivebase));
-      autoChooserPathPlanner.add(
-          "Drive SysId (Quasistatic Forward)",
-          m_drivebase.sysIdQuasistatic(SysIdRoutine.Direction.FORWARD));
-      autoChooserPathPlanner.add(
-          "Drive SysId (Quasistatic Reverse)",
-          m_drivebase.sysIdQuasistatic(SysIdRoutine.Direction.REVERSE));
-      autoChooserPathPlanner.add(
-          "Drive SysId (Dynamic Forward)",
-          m_drivebase.sysIdDynamic(SysIdRoutine.Direction.FORWARD));
-      autoChooserPathPlanner.add(
-          "Drive SysId (Dynamic Reverse)",
-          m_drivebase.sysIdDynamic(SysIdRoutine.Direction.REVERSE));
+  private void registerCharacterizationOptions(Selectable<Command> chooser) {
+    // Drivebase characterization
+    chooser.add(
+        "Drive Wheel Radius Characterization",
+        DriveCommands.wheelRadiusCharacterization(m_drivebase));
+    chooser.add(
+        "Drive Simple FF Characterization", DriveCommands.feedforwardCharacterization(m_drivebase));
+    chooser.add(
+        "Drive SysId (Quasistatic Forward)",
+        m_drivebase.sysIdQuasistatic(SysIdRoutine.Direction.FORWARD));
+    chooser.add(
+        "Drive SysId (Quasistatic Reverse)",
+        m_drivebase.sysIdQuasistatic(SysIdRoutine.Direction.REVERSE));
+    chooser.add(
+        "Drive SysId (Dynamic Forward)", m_drivebase.sysIdDynamic(SysIdRoutine.Direction.FORWARD));
+    chooser.add(
+        "Drive SysId (Dynamic Reverse)", m_drivebase.sysIdDynamic(SysIdRoutine.Direction.REVERSE));
 
-      if (flywheelExampleEnabled) {
-        // Example Flywheel SysId Characterization
-        autoChooserPathPlanner.add(
-            "Flywheel SysId Voltage (Quasistatic Forward)",
-            m_flywheel.sysIdVoltageQuasistatic(SysIdRoutine.Direction.FORWARD));
-        autoChooserPathPlanner.add(
-            "Flywheel SysId Voltage (Quasistatic Reverse)",
-            m_flywheel.sysIdVoltageQuasistatic(SysIdRoutine.Direction.REVERSE));
-        autoChooserPathPlanner.add(
-            "Flywheel SysId Voltage (Dynamic Forward)",
-            m_flywheel.sysIdVoltageDynamic(SysIdRoutine.Direction.FORWARD));
-        autoChooserPathPlanner.add(
-            "Flywheel SysId Voltage (Dynamic Reverse)",
-            m_flywheel.sysIdVoltageDynamic(SysIdRoutine.Direction.REVERSE));
-        autoChooserPathPlanner.add(
-            "Flywheel SysId Duty Cycle (Quasistatic Forward)",
-            m_flywheel.sysIdDutyCycleQuasistatic(SysIdRoutine.Direction.FORWARD));
-        autoChooserPathPlanner.add(
-            "Flywheel SysId Duty Cycle (Quasistatic Reverse)",
-            m_flywheel.sysIdDutyCycleQuasistatic(SysIdRoutine.Direction.REVERSE));
-        autoChooserPathPlanner.add(
-            "Flywheel SysId Duty Cycle (Dynamic Forward)",
-            m_flywheel.sysIdDutyCycleDynamic(SysIdRoutine.Direction.FORWARD));
-        autoChooserPathPlanner.add(
-            "Flywheel SysId Duty Cycle (Dynamic Reverse)",
-            m_flywheel.sysIdDutyCycleDynamic(SysIdRoutine.Direction.REVERSE));
-      }
+    if (flywheelExampleEnabled) {
+      // Example Flywheel SysId Characterization
+      chooser.add(
+          "Flywheel SysId Voltage (Quasistatic Forward)",
+          m_flywheel.sysIdVoltageQuasistatic(SysIdRoutine.Direction.FORWARD));
+      chooser.add(
+          "Flywheel SysId Voltage (Quasistatic Reverse)",
+          m_flywheel.sysIdVoltageQuasistatic(SysIdRoutine.Direction.REVERSE));
+      chooser.add(
+          "Flywheel SysId Voltage (Dynamic Forward)",
+          m_flywheel.sysIdVoltageDynamic(SysIdRoutine.Direction.FORWARD));
+      chooser.add(
+          "Flywheel SysId Voltage (Dynamic Reverse)",
+          m_flywheel.sysIdVoltageDynamic(SysIdRoutine.Direction.REVERSE));
+      chooser.add(
+          "Flywheel SysId Duty Cycle (Quasistatic Forward)",
+          m_flywheel.sysIdDutyCycleQuasistatic(SysIdRoutine.Direction.FORWARD));
+      chooser.add(
+          "Flywheel SysId Duty Cycle (Quasistatic Reverse)",
+          m_flywheel.sysIdDutyCycleQuasistatic(SysIdRoutine.Direction.REVERSE));
+      chooser.add(
+          "Flywheel SysId Duty Cycle (Dynamic Forward)",
+          m_flywheel.sysIdDutyCycleDynamic(SysIdRoutine.Direction.FORWARD));
+      chooser.add(
+          "Flywheel SysId Duty Cycle (Dynamic Reverse)",
+          m_flywheel.sysIdDutyCycleDynamic(SysIdRoutine.Direction.REVERSE));
     }
   }
 
@@ -590,7 +544,7 @@ public class RobotContainer {
     return ios;
   }
 
-  private AutoRoutine twoPieceAuto() {
+  private AutoRoutine twoPieceAuto(AutoFactory autoFactoryChoreo) {
     AutoRoutine routine = autoFactoryChoreo.newRoutine("twoPieceAuto");
     AutoTrajectory pickupTraj = routine.trajectory("pickupGamepiece");
     AutoTrajectory scoreTraj = routine.trajectory("scoreGamepiece");
@@ -600,7 +554,7 @@ public class RobotContainer {
   }
 
   private DriveStyle getSelectedDriveStyle() {
-    DriveStyle selected = driveStyle.get();
+    DriveStyle selected = driveStyle.getSelected();
     return selected != null ? selected : OperatorConstants.kDriveStyle;
   }
 

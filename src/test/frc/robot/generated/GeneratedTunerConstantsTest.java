@@ -6,15 +6,15 @@ import com.ctre.phoenix6.configs.CANcoderConfiguration;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.swerve.SwerveModuleConstants;
 import org.junit.jupiter.api.Test;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 
 class GeneratedTunerConstantsTest {
   private static final double EPSILON = 1e-9;
-  private static final double TEMPLATE_XY_METERS = Units.inchesToMeters(10.0);
+  private static final double TEMPLATE_XY_METERS = UnitConversions.inchesToMeters(10.0);
   private static final double TEMPLATE_DRIVE_GEAR_RATIO = 6.746031746031747;
   private static final double TEMPLATE_STEER_GEAR_RATIO = 21.428571428571427;
   private static final double TEMPLATE_COUPLING_RATIO = 3.5714285714285716;
-  private static final double TEMPLATE_WHEEL_RADIUS_METERS = Units.inchesToMeters(2.0);
+  private static final double TEMPLATE_WHEEL_RADIUS_METERS = UnitConversions.inchesToMeters(2.0);
 
   @Test
   void templateTunerConstantsUseZeroOffsetsAndTenInchModuleLocations() {

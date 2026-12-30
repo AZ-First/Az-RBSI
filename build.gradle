@@ -1,7 +1,7 @@
 plugins {
     id "java"
     id "application"
-    id "org.wpilib.GradleRIO" version "2027.0.0-alpha-8"
+    id "org.wpilib.GradleRIO" version "2027.1-1.0-beta"
     id "com.peterabeles.gversion" version "1.11.0"
     id "com.diffplug.spotless" version "8.11.0"
     id "io.freefair.lombok" version "9.8.3"
@@ -12,6 +12,8 @@ java {
     sourceCompatibility = JavaVersion.VERSION_25
     targetCompatibility = JavaVersion.VERSION_25
 }
+
+apply from: 'gradle/pathplanner-beta.gradle'
 
 sourceSets {
     test {
@@ -27,7 +29,7 @@ def ROBOT_MAIN_CLASS = "first.Main"
 // This is added by GradleRIO's backing project DeployUtils.
 deploy {
     targets {
-        systemcore(getTargetTypeClass('SystemCore')) {
+        systemcore(getTargetTypeClass('Systemcore')) {
             // Team number is loaded either from the .wpilib/wpilib_preferences.json
             // or from command line. If not found an exception will be thrown.
             // You can use getTeamOrDefault(team) instead of getTeamNumber if you
@@ -95,7 +97,7 @@ dependencies {
 
     def akitJson = new groovy.json.JsonSlurper().parseText(new File(projectDir.getAbsolutePath() + "/vendordeps/AdvantageKit.json").text)
     implementation "org.littletonrobotics.akit:akit-java:$akitJson.version"
-    annotationProcessor "org.littletonrobotics.akit:akit-autolog:$akitJson.version"
+    annotationProcessor "org.littletonrobotics.akit:akit-processor:$akitJson.version"
 }
 
 test {
@@ -143,25 +145,30 @@ def deployRequested = gradle.startParameter.taskNames.any({
 task(eventDeploy) {
     doLast {
         if (deployRequested) {
-            def branchPrefix = "event"
-            def branch = 'git branch --show-current'.execute().text.trim()
-            def commitMessage = "Update at '${new Date().toString()}'"
+            def branch = providers.exec {
+                workingDir(projectDir)
+                commandLine 'git', 'branch', '--show-current'
+            }.standardOutput.asText.get().trim()
 
-            if (branch.startsWith(branchPrefix)) {
-                exec {
+            if (branch.startsWith('event')) {
+                def commitMessage = "Update at '${new Date()}'"
+                providers.exec {
                     workingDir(projectDir)
-                    executable 'git'
-                    args 'add', '-A'
-                }
-                exec {
+                    commandLine 'git', 'add', '-A'
+                }.result.get().assertNormalExitValue()
+
+                def commit = providers.exec {
                     workingDir(projectDir)
-                    executable 'git'
-                    args 'commit', '-m', commitMessage
+                    commandLine 'git', 'commit', '-m', commitMessage
                     ignoreExitValue = true
-                }
+                }.result.get()
 
-                println "Committed to branch: '$branch'"
-                println "Commit message: '$commitMessage'"
+                if (commit.exitValue == 0) {
+                    println "Committed to branch: '$branch'"
+                    println "Commit message: '$commitMessage'"
+                } else {
+                    println "No event commit created on '$branch' (git exit ${commit.exitValue})"
+                }
             } else {
                 println "Not on an event branch, skipping commit"
             }
@@ -179,7 +186,7 @@ spotless {
     java {
         target fileTree('.') {
             include '**/*.java'
-            exclude '**/build/**', '**/build-*/**'
+            exclude '**/build/**', '**/build-*/**', '**/bin/**'
         }
         importOrder()
         toggleOffOn()

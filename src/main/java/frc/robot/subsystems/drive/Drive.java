@@ -25,11 +25,13 @@ import com.pathplanner.lib.auto.AutoBuilder;
 import com.pathplanner.lib.config.PIDConstants;
 import com.pathplanner.lib.controllers.PPHolonomicDriveController;
 import com.pathplanner.lib.pathfinding.Pathfinding;
+import com.pathplanner.lib.util.FlippingUtil;
 import com.pathplanner.lib.util.PathPlannerLogging;
 import frc.robot.Constants;
 import frc.robot.Constants.AutoConstants;
 import frc.robot.Constants.DrivebaseConstants;
 import frc.robot.Constants.RobotConstants;
+import frc.robot.FieldConstants;
 import frc.robot.subsystems.imu.Imu;
 import frc.robot.util.ConcurrentTimeInterpolatableBuffer;
 import frc.robot.util.LocalADStarAK;
@@ -242,10 +244,12 @@ public class Drive extends RBSISubsystem {
     switch (Constants.getAutoType()) {
       case PATHPLANNER:
         try {
-          // Configure AutoBuilder for PathPlanner
+          // The pinned PathPlanner build uses blue-wall paths and navgrid coordinates.
+          FlippingUtil.fieldSizeX = FieldConstants.fieldLength;
+          FlippingUtil.fieldSizeY = FieldConstants.fieldWidth;
           AutoBuilder.configure(
-              this::getPose,
-              this::resetPoseFromPathPlanner,
+              () -> FieldConstants.toBlueWallPose(getPose()),
+              pose -> resetPoseFromPathPlanner(FieldConstants.fromBlueWallPose(pose)),
               this::getChassisVelocities,
               (speeds, feedforwards) -> runVelocity(speeds),
               new PPHolonomicDriveController(
@@ -266,10 +270,13 @@ public class Drive extends RBSISubsystem {
         }
         Pathfinding.setPathfinder(new LocalADStarAK());
         PathPlannerLogging.setLogActivePathCallback(activePath -> {
-          Logger.recordOutput("Odometry/Trajectory", activePath.toArray(new Pose2d[0]));
+          Logger.recordOutput(
+              "Odometry/Trajectory",
+              activePath.stream().map(FieldConstants::fromBlueWallPose).toArray(Pose2d[]::new));
         });
         PathPlannerLogging.setLogTargetPoseCallback(targetPose -> {
-          Logger.recordOutput("Odometry/TrajectorySetpoint", targetPose);
+          Logger.recordOutput(
+              "Odometry/TrajectorySetpoint", FieldConstants.fromBlueWallPose(targetPose));
         });
         break;
 
@@ -771,6 +778,9 @@ public class Drive extends RBSISubsystem {
    */
   public void resetPose(Pose2d pose) {
     final double now = Timer.getTimestamp();
+    if (Constants.isPureSim()) {
+      simPhysics.reset(pose);
+    }
     m_PoseEstimator.resetPosition(getRawGyroHeading(), getModulePositions(), pose);
     lastAcceptedVisionReceiptTimestamp = Double.NEGATIVE_INFINITY;
     markPoseReset(now);
@@ -824,8 +834,7 @@ public class Drive extends RBSISubsystem {
 
   static PathPlannerStartAction determinePathPlannerStartAction(
       Pose2d currentPose, Pose2d pathStartPose, boolean hasRecentVision, double toleranceMeters) {
-    boolean estimatorUninitialized = currentPose.getTranslation().getNorm() <= 1e-6;
-    if (!hasRecentVision || estimatorUninitialized) {
+    if (!hasRecentVision) {
       return PathPlannerStartAction.RESET_TO_PATH_START;
     }
 
@@ -867,21 +876,20 @@ public class Drive extends RBSISubsystem {
     }
   }
 
-  /** Zeros the gyro based on alliance color */
+  /** Sets the field heading to face from the alliance wall into the field. */
   public void zeroHeadingForAlliance() {
-    imu.zeroYaw(
-        MatchState.getAlliance().orElse(Alliance.BLUE) == Alliance.BLUE
-            ? Rotation2d.ZERO
-            : Rotation2d.k180deg);
-    resetHeadingController();
-    markPoseReset(Timer.getTimestamp());
+    setFieldHeading(
+        FieldConstants.driverForwardHeading(MatchState.getAlliance().orElse(Alliance.BLUE)));
   }
 
-  /** Zeros the gyro regardless of the alliance */
+  /** Sets the field heading to +X, toward the blue alliance wall. */
   public void zeroHeading() {
-    imu.zeroYaw(Rotation2d.ZERO);
+    setFieldHeading(Rotation2d.ZERO);
+  }
+
+  private void setFieldHeading(Rotation2d heading) {
+    resetPose(new Pose2d(getPose().getTranslation(), heading));
     resetHeadingController();
-    markPoseReset(Timer.getTimestamp());
   }
 
   /**
@@ -1099,39 +1107,25 @@ public class Drive extends RBSISubsystem {
 
   // Choreo Controller Values
   private final PIDController m_pathXController =
-      new PIDController(
-          AutoConstants.kChoreoDrivePID.kP,
-          AutoConstants.kChoreoDrivePID.kI,
-          AutoConstants.kChoreoDrivePID.kD);
+      new PIDController(AutoConstants.kChoreoTranslationKp, 0.0, 0.0);
   private final PIDController m_pathYController =
-      new PIDController(
-          AutoConstants.kChoreoDrivePID.kP,
-          AutoConstants.kChoreoDrivePID.kI,
-          AutoConstants.kChoreoDrivePID.kD);
+      new PIDController(AutoConstants.kChoreoTranslationKp, 0.0, 0.0);
   private final PIDController m_pathThetaController =
-      new PIDController(
-          AutoConstants.kChoreoSteerPID.kP,
-          AutoConstants.kChoreoSteerPID.kI,
-          AutoConstants.kChoreoSteerPID.kD);
+      new PIDController(AutoConstants.kChoreoHeadingKp, 0.0, 0.0);
 
   public void choreoController(Pose2d pose, SwerveSample sample) {
-    ChassisVelocities targetSpeeds = sample.getChassisSpeeds();
-    targetSpeeds.vx += m_pathXController.calculate(pose.getX(), sample.x);
-    targetSpeeds.vy += m_pathYController.calculate(pose.getY(), sample.y);
-    targetSpeeds.omega +=
-        m_pathThetaController.calculate(pose.getRotation().getRadians(), sample.heading);
-
-    runVelocity(targetSpeeds.toRobotRelative(getHeading()));
+    Pose2d target = FieldConstants.fromBlueWallPose(sample.getPose());
+    ChassisVelocities fieldRelativeSpeeds =
+        new ChassisVelocities(
+            -sample.vx + m_pathXController.calculate(pose.getX(), target.getX()),
+            -sample.vy + m_pathYController.calculate(pose.getY(), target.getY()),
+            sample.omega
+                + m_pathThetaController.calculate(
+                    pose.getRotation().getRadians(), target.getRotation().getRadians()));
+    runVelocity(fieldRelativeSpeeds.toRobotRelative(pose.getRotation()));
   }
 
   public void followTrajectory(SwerveSample sample) {
-    Pose2d pose = getPose();
-    ChassisVelocities fieldRelativeSpeeds =
-        new ChassisVelocities(
-            sample.vx + m_pathXController.calculate(pose.getX(), sample.x),
-            sample.vy + m_pathYController.calculate(pose.getY(), sample.y),
-            sample.omega
-                + m_pathThetaController.calculate(pose.getRotation().getRadians(), sample.heading));
-    runVelocity(fieldRelativeSpeeds.toRobotRelative(pose.getRotation()));
+    choreoController(getPose(), sample);
   }
 }

@@ -6,6 +6,7 @@ import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.configs.*;
 import com.ctre.phoenix6.signals.*;
 import com.ctre.phoenix6.swerve.*;
+import com.ctre.phoenix6.swerve.SwerveDrivetrainConstants.PigeonArrangement;
 import com.ctre.phoenix6.swerve.SwerveModuleConstants.*;
 import org.wpilib.units.measure.*;
 
@@ -41,10 +42,10 @@ public class DEVBOT2TunerConstants {
 
   // The type of motor used for the drive motor
   private static final DriveMotorArrangement kDriveMotorType =
-      DriveMotorArrangement.TalonFX_Integrated;
+      DriveMotorArrangement.TalonFX_Integrated_KrakenX60;
   // The type of motor used for the drive motor
   private static final SteerMotorArrangement kSteerMotorType =
-      SteerMotorArrangement.TalonFX_Integrated;
+      SteerMotorArrangement.TalonFX_Integrated_KrakenX60;
 
   // The remote sensor feedback type to use for the steer motors;
   // When not Pro-licensed, Fused*/Sync* automatically fall back to Remote*
@@ -97,11 +98,12 @@ public class DEVBOT2TunerConstants {
   private static final Voltage kSteerFrictionVoltage = Volts.of(0.2);
   private static final Voltage kDriveFrictionVoltage = Volts.of(0.2);
 
-  public static final SwerveDrivetrainConstants DrivetrainConstants =
-      new SwerveDrivetrainConstants()
+  public static final SwerveDrivetrainConstants<Pigeon2Configuration> DrivetrainConstants =
+      new SwerveDrivetrainConstants<Pigeon2Configuration>()
+          .withPigeonType(PigeonArrangement.Pigeon2)
           .withNetwork(kCANBus)
-          .withPigeon2Id(kPigeonId)
-          .withPigeon2Configs(pigeonConfigs);
+          .withPigeonId(kPigeonId)
+          .withPigeonConfigs(pigeonConfigs);
 
   private static final SwerveModuleConstantsFactory<
           TalonFXConfiguration, TalonFXConfiguration, CANcoderConfiguration>

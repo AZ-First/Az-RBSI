@@ -19,7 +19,7 @@ package frc.robot.subsystems.imu;
 
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.math.geometry.Translation3d;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 import org.wpilib.system.Timer;
 
 /** Simulated IMU for full robot simulation & replay logging */
@@ -97,8 +97,8 @@ public class ImuIOSim implements ImuIO {
 
     // SIM logging
     Logger.recordOutput("IMU/YawRad", yawRad);
-    Logger.recordOutput("IMU/YawDeg", Units.radiansToDegrees(yawRad));
-    Logger.recordOutput("IMU/YawRateDps", Units.radiansToDegrees(yawRateRadPerSec));
+    Logger.recordOutput("IMU/YawDeg", UnitConversions.radiansToDegrees(yawRad));
+    Logger.recordOutput("IMU/YawRateDps", UnitConversions.radiansToDegrees(yawRateRadPerSec));
   }
 
   /**

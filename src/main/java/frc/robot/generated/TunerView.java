@@ -9,7 +9,7 @@ import com.ctre.phoenix6.swerve.SwerveModuleConstants;
 public interface TunerView {
   CANBus canBus();
 
-  SwerveDrivetrainConstants drivetrain();
+  SwerveDrivetrainConstants<?> drivetrain();
 
   SwerveModuleConstants<TalonFXConfiguration, TalonFXConfiguration, CANcoderConfiguration>
       frontLeft();

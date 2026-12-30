@@ -8,7 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import frc.robot.subsystems.drive.SwerveConstants;
 import java.util.Arrays;
 import org.junit.jupiter.api.Test;
+import org.wpilib.driverstation.Alliance;
 import org.wpilib.hardware.bus.CANPort;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
 
 class RobotConstantsTest {
   @Test
@@ -105,6 +108,24 @@ class RobotConstantsTest {
         FieldConstants.defaultAprilTagType.getLayout().getTags().size(),
         FieldConstants.aprilTagCount);
     assertNotNull(FieldConstants.defaultAprilTagType.getLayoutString());
+
+    // Tag 1 is on the red half, with its face toward the blue alliance wall.
+    var rebuiltTag =
+        FieldConstants.AprilTagLayoutType.REBUILT_WELDED.getLayout().getTagPose(1).orElseThrow();
+    assertEquals(-3.6074798, rebuiltTag.getX(), 1e-9);
+    assertEquals(-3.3902756, rebuiltTag.getY(), 1e-9);
+    assertEquals(1.0, rebuiltTag.getRotation().toRotation2d().getCos(), 1e-9);
+  }
+
+  @Test
+  void blueWallConversionsPreservePositionsAndDriverDirections() {
+    Pose2d blueWall = FieldConstants.fromBlueWallPose(Pose2d.ZERO);
+    assertEquals(FieldConstants.fieldLength / 2.0, blueWall.getX(), 1e-9);
+    assertEquals(FieldConstants.fieldWidth / 2.0, blueWall.getY(), 1e-9);
+    assertEquals(-1.0, blueWall.getRotation().getCos(), 1e-9);
+    assertEquals(Pose2d.ZERO, FieldConstants.toBlueWallPose(blueWall));
+    assertEquals(Rotation2d.k180deg, FieldConstants.driverForwardHeading(Alliance.BLUE));
+    assertEquals(Rotation2d.ZERO, FieldConstants.driverForwardHeading(Alliance.RED));
   }
 
   @Test

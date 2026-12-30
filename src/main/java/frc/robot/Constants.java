@@ -20,7 +20,6 @@ package frc.robot;
 import static org.wpilib.units.Units.*;
 
 import com.pathplanner.lib.config.ModuleConfig;
-import com.pathplanner.lib.config.PIDConstants;
 import com.pathplanner.lib.config.RobotConfig;
 import com.therekrab.autopilot.APConstraints;
 import com.therekrab.autopilot.APProfile;
@@ -46,7 +45,7 @@ import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.geometry.Transform3d;
 import org.wpilib.math.system.DCMotor;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 import org.wpilib.units.measure.Mass;
 import org.wpilib.util.Alert;
 import org.wpilib.util.Alert.Level;
@@ -140,7 +139,7 @@ public final class Constants {
     //   frame.
     public static final Rotation3d kSystemcoreOrientation =
         switch (getRobot()) {
-          case COMPBOT -> new Rotation3d(0, 0, Units.degreesToRadians(-90));
+          case COMPBOT -> new Rotation3d(0, 0, UnitConversions.degreesToRadians(-90));
           case DEVBOT1, DEVBOT2 -> Rotation3d.ZERO;
           default -> Rotation3d.ZERO;
         };
@@ -396,7 +395,7 @@ public final class Constants {
     public static final double kDisabledVisionBlendAlpha = 0.15;
     // Optional: ignore obviously insane measurements while disabled.
     public static final double kDisabledVisionMaxJumpM = 2.0; // meters
-    public static final double kDisabledVisionMaxJumpRad = Units.degreesToRadians(20.0);
+    public static final double kDisabledVisionMaxJumpRad = UnitConversions.degreesToRadians(20.0);
     public static final double kDisabledVisionStale = 0.75; // seconds
 
     // Coast window config
@@ -469,7 +468,6 @@ public final class Constants {
   /** (Semi-)Autonomous Action Constants *********************************** */
   public static final class AutoConstants {
 
-    // ********** PATHPLANNER CONSTANTS *******************
     // PathPlanner Config constants
     public static final RobotConfig kPathPlannerConfig =
         new RobotConfig(
@@ -484,13 +482,9 @@ public final class Constants {
                 1),
             Drive.getModuleTranslations());
 
-    // Alternatively, we can build this from the PathPlanner GUI:
-    // public static final RobotConfig kPathPlannerConfig = RobotConfig.fromGUISettings();
-
-    // ********** CHOREO CONSTANTS ************************
-    // Drive and Turn PID constants used for ChoreO
-    public static final PIDConstants kChoreoDrivePID = new PIDConstants(10.0, 0.0, 0.0);
-    public static final PIDConstants kChoreoSteerPID = new PIDConstants(7.5, 0.0, 0.0);
+    // Choreo translation and heading gains.
+    public static final double kChoreoTranslationKp = 10.0;
+    public static final double kChoreoHeadingKp = 7.5;
 
     // ********** AUTOPILOT CONSTANTS *********************
     // Autopilot (Drive to Pose in Teleop) Constraints

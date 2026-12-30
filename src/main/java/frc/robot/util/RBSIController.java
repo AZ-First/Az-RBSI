@@ -9,9 +9,9 @@
 package frc.robot.util;
 
 import org.littletonrobotics.junction.Logger;
-import org.wpilib.command2.button.CommandNiDsPS4Controller;
-import org.wpilib.command2.button.CommandNiDsPS5Controller;
-import org.wpilib.command2.button.CommandNiDsXboxController;
+import org.wpilib.command2.button.CommandDualSenseController;
+import org.wpilib.command2.button.CommandDualShock4Controller;
+import org.wpilib.command2.button.CommandXboxController;
 import org.wpilib.command2.button.Trigger;
 import org.wpilib.driverstation.internal.DriverStationBackend;
 
@@ -192,11 +192,11 @@ public abstract class RBSIController {
   public abstract double getRightY();
 
   private static final class XboxControllerAdapter extends RBSIController {
-    private final CommandNiDsXboxController controller;
+    private final CommandXboxController controller;
 
     private XboxControllerAdapter(int port) {
       super(port, "Xbox");
-      controller = new CommandNiDsXboxController(port);
+      controller = new CommandXboxController(port);
     }
 
     @Override
@@ -220,8 +220,8 @@ public abstract class RBSIController {
     @Override
     public double axis(Axis axis) {
       return switch (axis) {
-        case LEFT_TRIGGER -> controller.getLeftTriggerAxis();
-        case RIGHT_TRIGGER -> controller.getRightTriggerAxis();
+        case LEFT_TRIGGER -> controller.getLeftTrigger();
+        case RIGHT_TRIGGER -> controller.getRightTrigger();
       };
     }
 
@@ -255,11 +255,11 @@ public abstract class RBSIController {
   }
 
   private static final class PS4ControllerAdapter extends RBSIController {
-    private final CommandNiDsPS4Controller controller;
+    private final CommandDualShock4Controller controller;
 
     private PS4ControllerAdapter(int port) {
       super(port, "PS4");
-      controller = new CommandNiDsPS4Controller(port);
+      controller = new CommandDualShock4Controller(port);
     }
 
     @Override
@@ -283,8 +283,8 @@ public abstract class RBSIController {
     @Override
     public double axis(Axis axis) {
       return switch (axis) {
-        case LEFT_TRIGGER -> controller.getL2Axis();
-        case RIGHT_TRIGGER -> controller.getR2Axis();
+        case LEFT_TRIGGER -> controller.getL2();
+        case RIGHT_TRIGGER -> controller.getR2();
       };
     }
 
@@ -310,11 +310,11 @@ public abstract class RBSIController {
   }
 
   private static final class PS5ControllerAdapter extends RBSIController {
-    private final CommandNiDsPS5Controller controller;
+    private final CommandDualSenseController controller;
 
     private PS5ControllerAdapter(int port) {
       super(port, "PS5");
-      controller = new CommandNiDsPS5Controller(port);
+      controller = new CommandDualSenseController(port);
     }
 
     @Override
@@ -338,8 +338,8 @@ public abstract class RBSIController {
     @Override
     public double axis(Axis axis) {
       return switch (axis) {
-        case LEFT_TRIGGER -> controller.getL2Axis();
-        case RIGHT_TRIGGER -> controller.getR2Axis();
+        case LEFT_TRIGGER -> controller.getL2();
+        case RIGHT_TRIGGER -> controller.getR2();
       };
     }
 

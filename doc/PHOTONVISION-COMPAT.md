@@ -1,7 +1,19 @@
-# Temporary PhotonVision alpha-2 compatibility bridge
+# PhotonVision field layout compatibility
 
-PhotonVision `v2027.0.0-alpha-2` still links to WPILib APIs removed in the 2027 alpha7/alpha8 libraries. The temporary types under `src/main/java/org/wpilib/vision/apriltag/` wrap the new `org.wpilib.fields.Field` for PhotonVision's old `AprilTagFieldLayout`, `AprilTag`, and `AprilTagFields` references. `src/main/java/org/wpilib/math/util/Pair.java` supplies PhotonVision's old binary name; RBSI source uses `org.wpilib.util.Pair` directly.
+PhotonVision `v2027.0.0-beta-1` uses the native WPILib `Field` API with the
+CameraServer and AprilTag vendordeps. RBSI keeps the WPILib 2027 frame throughout
+odometry, vision, simulation, and telemetry. The origin is at the center of the field
+on the floor. +X points toward the blue alliance wall, +Y points left when facing
++X, and +Z points up.
 
-The layout bridge reads the seven existing deploy JSON files, which use the old `tags`/`field` schema, and constructs a new `Field` with the same tag poses and dimensions. It is limited to the methods referenced by this project and PhotonVision alpha-2.
+The deploy AprilTag layouts already use these coordinates. PhotonVision uses them
+directly. RBSI converts Limelight's `botpose_wpiblue` and `botpose_orb_wpiblue`
+outputs at the NetworkTables boundary and sends MegaTag 2 yaw in the blue-wall
+frame expected by that interface. Configure the Limelight for the same field
+layout as the robot. Replay converts observations from older RBSI logs that lack
+the centered-frame marker.
 
-**Remove after a compatible PhotonVision release is installed:** delete the four compatibility types, migrate `FieldConstants` and callers to `org.wpilib.fields.Field`, and convert or replace the deploy layout JSON files if the new `Field.loadFromFile` schema is used. Verify `VisionSystemSim`, `PhotonCameraSim`, and the full test suite before deleting this note.
+The alpha import had four temporary classes under `org.wpilib` for PhotonVision
+alpha-2. The beta migration removed those classes after updating PhotonVision.
+
+[WPILib 2027 beta 1 release notes](https://github.com/wpilibsuite/allwpilib/releases/tag/v2027.1-1.0-beta)

@@ -13,12 +13,21 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import frc.robot.util.RBSIEnum.AutoType;
 import java.lang.reflect.Field;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.wpilib.tunable.MockTunableBackend;
+import org.wpilib.tunable.TunableRegistry;
 
 public class RobotContainerTest {
 
+  @BeforeAll
+  static void configureTunables() {
+    // These tests construct the container without RobotBase, which normally provides the backend.
+    TunableRegistry.registerBackend("", new MockTunableBackend());
+  }
+
   @Test
-  public void createChoreoRobotContainer() throws ReflectiveOperationException {
+  void createChoreoRobotContainer() throws ReflectiveOperationException {
     Field autoTypeField = Constants.class.getDeclaredField("autoType");
     autoTypeField.setAccessible(true);
     AutoType previous = (AutoType) autoTypeField.get(null);

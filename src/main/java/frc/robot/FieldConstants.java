@@ -22,15 +22,20 @@ package frc.robot;
 import static org.wpilib.units.Units.*;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import lombok.Getter;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.fields.Field;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Pose3d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Rotation3d;
+import org.wpilib.math.geometry.Transform3d;
 import org.wpilib.system.Filesystem;
-import org.wpilib.vision.apriltag.AprilTagFieldLayout;
 
 /**
  * Contains various field dimensions and useful reference points. All units are in meters and poses
- * have a blue alliance origin.
+ * use the 2027 field center, with +X toward the blue alliance wall.
  */
 public class FieldConstants {
 
@@ -48,7 +53,38 @@ public class FieldConstants {
   public static final int aprilTagCount = fieldType.getLayout().getTags().size();
   public static final AprilTagLayoutType defaultAprilTagType = fieldType;
 
-  public static final AprilTagFieldLayout aprilTagLayout = fieldType.getLayout();
+  public static final Field aprilTagLayout = fieldType.getLayout();
+
+  /** Direction into the field from the driver's alliance wall. */
+  public static Rotation2d driverForwardHeading(Alliance alliance) {
+    return alliance == Alliance.BLUE ? Rotation2d.k180deg : Rotation2d.ZERO;
+  }
+
+  /** Converts legacy blue-wall heading to centered heading, or the reverse. */
+  public static Rotation2d toBlueWallHeading(Rotation2d heading) {
+    return heading.plus(Rotation2d.k180deg);
+  }
+
+  /** Converts a legacy blue-wall pose to the 2027 centered frame. */
+  public static Pose2d fromBlueWallPose(Pose2d pose) {
+    return new Pose2d(
+        fieldLength / 2.0 - pose.getX(),
+        fieldWidth / 2.0 - pose.getY(),
+        toBlueWallHeading(pose.getRotation()));
+  }
+
+  /** Converts a centered pose for vendors that still consume legacy blue-wall coordinates. */
+  public static Pose2d toBlueWallPose(Pose2d pose) {
+    // The change of frame is its own inverse.
+    return fromBlueWallPose(pose);
+  }
+
+  /** Converts a legacy blue-wall 3D pose, preserving height and the full orientation. */
+  public static Pose3d fromBlueWallPose(Pose3d pose) {
+    Pose3d blueWall =
+        new Pose3d(fieldLength / 2.0, fieldWidth / 2.0, 0.0, new Rotation3d(0, 0, Math.PI));
+    return blueWall.transformBy(new Transform3d(Pose3d.ZERO, pose));
+  }
 
   @Getter
   public enum AprilTagLayoutType {
@@ -67,20 +103,16 @@ public class FieldConstants {
               : Path.of(Filesystem.getDeployDirectory().getPath(), "apriltags", name + ".json");
 
       try {
-        layout = new AprilTagFieldLayout(layoutPath);
-      } catch (IOException e) {
-        throw new RuntimeException(e);
-      }
-
-      try {
-        layoutString = Files.readString(layoutPath);
+        layout = Field.loadFromFile(layoutPath);
+        layoutString = layout.getJson();
       } catch (IOException e) {
         throw new RuntimeException(
             "Failed to read AprilTag layout JSON " + toString() + " for PhotonVision", e);
       }
     }
 
-    private final AprilTagFieldLayout layout;
+    private final Field layout;
+
     private final String layoutString;
   }
 }

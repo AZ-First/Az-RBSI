@@ -12,8 +12,8 @@
 package frc.robot.util;
 
 /**
- * TODO(2027): Restore the YAGSL JSON parser constants when YAGSL and its required vendordeps
- * publish 2027/SystemCore-compatible releases.
+ * TODO(2027): Restore this adapter with beta-compatible YAGSL and YAMS vendordeps, regenerated
+ * deploy/swerve JSON, and a Systemcore-compatible gyro.
  */
 public final class YagslConstants {
   private YagslConstants() {}

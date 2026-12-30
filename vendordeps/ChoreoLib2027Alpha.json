@@ -1,9 +1,9 @@
 {
+  "$comment": "Local WPILib 2027 beta manifest for the pinned Commands V2 alpha artifact. This artifact already includes choreo.auto for Commands V2.",
   "fileName": "ChoreoLib2027Alpha.json",
   "name": "ChoreoLib",
   "version": "2027.0.0-alpha-3",
   "uuid": "b5e23f0a-dac9-4ad2-8dd6-02767c520aca",
-  "wpilibYear": "2027_alpha7",
   "mavenUrls": [
     "https://frcmaven.wpi.edu/artifactory/sleipnirgroup-mvn-release/",
     "https://repo1.maven.org/maven2"
@@ -39,5 +39,6 @@
         "linuxsystemcore"
       ]
     }
-  ]
+  ],
+  "wpilibVersion": "2027.1-1"
 }

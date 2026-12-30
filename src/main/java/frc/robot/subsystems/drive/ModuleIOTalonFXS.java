@@ -42,7 +42,7 @@
 // import com.ctre.phoenix6.swerve.SwerveModuleConstants.ClosedLoopOutputType;
 // import org.wpilib.math.filter.Debouncer;
 // import org.wpilib.math.geometry.Rotation2d;
-// import org.wpilib.math.util.Units;
+// import org.wpilib.math.util.UnitConversions;
 // import org.wpilib.units.measure.Angle;
 // import org.wpilib.units.measure.AngularVelocity;
 // import org.wpilib.units.measure.Current;
@@ -327,8 +327,10 @@
 //     inputs.turnEncoderConnected = turnEncoderConnectedDebounce.calculate(encStatus.isOK());
 
 //     // Drive inputs
-//     inputs.drivePositionRad = Units.rotationsToRadians(drivePosition.getValueAsDouble());
-//     inputs.driveVelocityRadPerSec = Units.rotationsToRadians(driveVelocity.getValueAsDouble());
+//     inputs.drivePositionRad =
+// UnitConversions.rotationsToRadians(drivePosition.getValueAsDouble());
+//     inputs.driveVelocityRadPerSec =
+// UnitConversions.rotationsToRadians(driveVelocity.getValueAsDouble());
 //     inputs.driveAppliedVolts = driveAppliedVolts.getValueAsDouble();
 //     inputs.driveCurrentAmps = driveCurrent.getValueAsDouble();
 
@@ -336,7 +338,8 @@
 //     inputs.turnAbsolutePosition =
 // Rotation2d.fromRotations(turnAbsolutePosition.getValueAsDouble());
 //     inputs.turnPosition = Rotation2d.fromRotations(turnPosition.getValueAsDouble());
-//     inputs.turnVelocityRadPerSec = Units.rotationsToRadians(turnVelocity.getValueAsDouble());
+//     inputs.turnVelocityRadPerSec =
+// UnitConversions.rotationsToRadians(turnVelocity.getValueAsDouble());
 //     inputs.turnAppliedVolts = turnAppliedVolts.getValueAsDouble();
 //     inputs.turnCurrentAmps = turnCurrent.getValueAsDouble();
 
@@ -370,7 +373,7 @@
 //       }
 
 //       outTs[i] = t.doubleValue();
-//       outDriveRad[i] = Units.rotationsToRadians(driveRot.doubleValue());
+//       outDriveRad[i] = UnitConversions.rotationsToRadians(driveRot.doubleValue());
 //       outTurn[i] = Rotation2d.fromRotations(turnRot.doubleValue());
 //     }
 
@@ -430,7 +433,7 @@
 //    */
 //   @Override
 //   public void setDriveVelocity(double velocityRadPerSec) {
-//     double velocityRotPerSec = Units.radiansToRotations(velocityRadPerSec);
+//     double velocityRotPerSec = UnitConversions.radiansToRotations(velocityRadPerSec);
 //     double busVoltage = RobotController.getBatteryVoltage();
 
 //     // Compute the Feedforward voltage for CTRE UNLICENSED operation *****

@@ -45,7 +45,7 @@ public class ModuleIOSpark implements ModuleIO {
 
   // Hardware objects
   private final SparkBase driveSpark;
-  private final SparkBase turnSpark;
+  private final SparkMax turnSpark;
   private final RelativeEncoder driveEncoder;
   private final AbsoluteEncoder turnEncoder;
   private final boolean turnInverted;

@@ -11,6 +11,7 @@ package frc.robot.commands;
 
 import choreo.trajectory.SwerveSample;
 import frc.robot.Constants.AutoConstants;
+import frc.robot.FieldConstants;
 import frc.robot.subsystems.drive.Drive;
 import java.util.function.Consumer;
 import org.wpilib.math.controller.PIDController;
@@ -21,20 +22,11 @@ import org.wpilib.math.kinematics.ChassisVelocities;
 public final class ChoreoAutoController implements Consumer<SwerveSample> {
   private final Drive drive;
   private final PIDController xController =
-      new PIDController(
-          AutoConstants.kChoreoDrivePID.kP,
-          AutoConstants.kChoreoDrivePID.kI,
-          AutoConstants.kChoreoDrivePID.kD);
+      new PIDController(AutoConstants.kChoreoTranslationKp, 0.0, 0.0);
   private final PIDController yController =
-      new PIDController(
-          AutoConstants.kChoreoDrivePID.kP,
-          AutoConstants.kChoreoDrivePID.kI,
-          AutoConstants.kChoreoDrivePID.kD);
+      new PIDController(AutoConstants.kChoreoTranslationKp, 0.0, 0.0);
   private final PIDController headingController =
-      new PIDController(
-          AutoConstants.kChoreoSteerPID.kP,
-          AutoConstants.kChoreoSteerPID.kI,
-          AutoConstants.kChoreoSteerPID.kD);
+      new PIDController(AutoConstants.kChoreoHeadingKp, 0.0, 0.0);
 
   public ChoreoAutoController(Drive drive) {
     this.drive = drive;
@@ -52,15 +44,17 @@ public final class ChoreoAutoController implements Consumer<SwerveSample> {
   @Override
   public void accept(SwerveSample referenceState) {
     Pose2d pose = drive.getPose();
-    double xFeedback = xController.calculate(pose.getX(), referenceState.x);
-    double yFeedback = yController.calculate(pose.getY(), referenceState.y);
+    Pose2d target = FieldConstants.fromBlueWallPose(referenceState.getPose());
+    double xFeedback = xController.calculate(pose.getX(), target.getX());
+    double yFeedback = yController.calculate(pose.getY(), target.getY());
     double rotationFeedback =
-        headingController.calculate(pose.getRotation().getRadians(), referenceState.heading);
+        headingController.calculate(
+            pose.getRotation().getRadians(), target.getRotation().getRadians());
 
     ChassisVelocities output =
         new ChassisVelocities(
-            referenceState.vx + xFeedback,
-            referenceState.vy + yFeedback,
+            -referenceState.vx + xFeedback,
+            -referenceState.vy + yFeedback,
             referenceState.omega + rotationFeedback);
     drive.runVelocity(output.toRobotRelative(pose.getRotation()));
   }

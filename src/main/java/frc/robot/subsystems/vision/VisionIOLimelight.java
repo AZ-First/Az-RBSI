@@ -9,6 +9,7 @@
 
 package frc.robot.subsystems.vision;
 
+import frc.robot.FieldConstants;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -18,7 +19,7 @@ import java.util.function.Supplier;
 import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Rotation3d;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 import org.wpilib.networktables.DoubleArrayPublisher;
 import org.wpilib.networktables.DoubleArraySubscriber;
 import org.wpilib.networktables.DoubleSubscriber;
@@ -79,7 +80,14 @@ public class VisionIOLimelight implements VisionIO {
 
     // Update orientation for MegaTag 2
     orientationPublisher.accept(
-        new double[] {rotationSupplier.get().getDegrees(), 0.0, 0.0, 0.0, 0.0, 0.0});
+        new double[] {
+          FieldConstants.toBlueWallHeading(rotationSupplier.get()).getDegrees(),
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        });
     flushOrientationIfDue();
 
     // Read new pose observations from NetworkTables
@@ -100,7 +108,7 @@ public class VisionIOLimelight implements VisionIO {
               // Timestamp, based on server timestamp of publish and latency
               timestampSeconds(rawSample),
 
-              // 3D pose estimate
+              // Convert the blue-wall NetworkTables pose to the WPILib field frame.
               parsePose(rawSample.value),
 
               // Ambiguity, using only the first tag because ambiguity isn't applicable for multitag
@@ -136,7 +144,7 @@ public class VisionIOLimelight implements VisionIO {
               // Timestamp, based on server timestamp of publish and latency
               timestampSeconds(rawSample),
 
-              // 3D pose estimate
+              // Convert the blue-wall NetworkTables pose to the WPILib field frame.
               parsePose(rawSample.value),
 
               // Ambiguity, zeroed because the pose is already disambiguated
@@ -167,20 +175,21 @@ public class VisionIOLimelight implements VisionIO {
     Arrays.sort(inputs.tagIds);
   }
 
-  /** Parses the 3D pose from a Limelight botpose array. */
+  /** Converts a Limelight blue-wall botpose array to the centered field frame. */
   static Pose3d parsePose(double[] rawLLArray) {
     if (rawLLArray.length < BOTPOSE_MIN_LENGTH) {
       throw new IllegalArgumentException(
           "Limelight botpose array must have at least " + BOTPOSE_MIN_LENGTH + " values.");
     }
-    return new Pose3d(
-        rawLLArray[0],
-        rawLLArray[1],
-        rawLLArray[2],
-        new Rotation3d(
-            Units.degreesToRadians(rawLLArray[3]),
-            Units.degreesToRadians(rawLLArray[4]),
-            Units.degreesToRadians(rawLLArray[5])));
+    return FieldConstants.fromBlueWallPose(
+        new Pose3d(
+            rawLLArray[0],
+            rawLLArray[1],
+            rawLLArray[2],
+            new Rotation3d(
+                UnitConversions.degreesToRadians(rawLLArray[3]),
+                UnitConversions.degreesToRadians(rawLLArray[4]),
+                UnitConversions.degreesToRadians(rawLLArray[5]))));
   }
 
   static boolean isValidBotPoseSample(double[] rawLLArray) {

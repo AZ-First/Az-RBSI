@@ -21,9 +21,9 @@ import org.wpilib.simulation.FlywheelSim;
 import org.wpilib.system.RobotController;
 
 public class FlywheelIOSim implements FlywheelIO {
-  private final DCMotor m_gearbox = DCMotor.getNEO(1);
+  private final DCMotor m_gearbox = DCMotor.getNeo(1);
   private final LinearSystem<N1, N1, N1> m_plant =
-      Models.flywheelFromPhysicalConstants(
+      Models.angularVelocityFromPhysicalConstants(
           m_gearbox,
           FlywheelConstants.kSimMomentOfInertiaKgMetersSq,
           FlywheelConstants.kSimGearing);
@@ -52,7 +52,7 @@ public class FlywheelIOSim implements FlywheelIO {
     inputs.positionRad = 0.0;
     inputs.velocityRadPerSec = sim.getAngularVelocity();
     inputs.appliedVolts = appliedVolts;
-    inputs.currentAmps = new double[] {sim.getCurrentDraw()};
+    inputs.currentAmps = new double[] {sim.getSupplyCurrent()};
   }
 
   @Override

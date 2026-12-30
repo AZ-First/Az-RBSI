@@ -13,7 +13,7 @@ public final class COMPBOTTunerView implements TunerView {
   }
 
   @Override
-  public SwerveDrivetrainConstants drivetrain() {
+  public SwerveDrivetrainConstants<?> drivetrain() {
     return COMPBOTTunerConstants.DrivetrainConstants;
   }
 

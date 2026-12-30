@@ -21,7 +21,10 @@ intended for swerve setup and calibration.
 
 ### 2D Field - Odometry
 
-Shows `/RealOutputs/Odometry/Robot` on the 2026 field. Use this first when
+Shows `/RealOutputs/Odometry/Robot` on the 2026 field. For 2027-frame logs, set
+AdvantageScope's Coordinate System preference to **Center/Red (Systemcore)**.
+The 2026 field asset selects the legacy blue-wall frame in Automatic mode.
+For pre-migration logs, use the blue-wall setting. Use this first when
 checking whether the robot pose moves correctly from wheel odometry and gyro
 alone.
 

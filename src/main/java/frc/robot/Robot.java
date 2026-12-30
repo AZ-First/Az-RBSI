@@ -22,22 +22,23 @@ import com.pathplanner.lib.commands.PathPlannerAuto;
 import com.pathplanner.lib.util.FlippingUtil;
 import com.revrobotics.util.StatusLogger;
 import frc.robot.Constants.PowerConstants;
+import frc.robot.util.RBSIEnum.Mode;
 import frc.robot.util.VirtualSubsystem;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import org.littletonrobotics.junction.LogFileUtil;
-import org.littletonrobotics.junction.LoggedPowerDistribution;
 import org.littletonrobotics.junction.LoggedRobot;
 import org.littletonrobotics.junction.Logger;
 import org.littletonrobotics.junction.networktables.NT4Publisher;
 import org.littletonrobotics.junction.wpilog.WPILOGReader;
 import org.littletonrobotics.junction.wpilog.WPILOGWriter;
-import org.littletonrobotics.urcl.URCL;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.CommandScheduler;
 import org.wpilib.driverstation.Alliance;
 import org.wpilib.driverstation.MatchState;
+import org.wpilib.hardware.bus.CANPort;
+import org.wpilib.hardware.power.PowerDistribution;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.system.Timer;
 
@@ -49,6 +50,7 @@ import org.wpilib.system.Timer;
  */
 public class Robot extends LoggedRobot {
   private static final int TIMING_LOG_PERIOD_LOOPS = 5;
+  private static final String VENDOR_LOG_DIRECTORY = "/home/systemcore/logs/vendor";
 
   private Command m_autonomousCommand;
   private RobotContainer m_robotContainer;
@@ -87,6 +89,10 @@ public class Robot extends LoggedRobot {
         // Running on a real robot, log to a USB stick ("/U/logs")
         Logger.addDataReceiver(new WPILOGWriter());
         Logger.addDataReceiver(new NT4Publisher());
+        Logger.setVendorLogDirectory(VENDOR_LOG_DIRECTORY);
+        Logger.enablePowerDistributionLogging(
+            new PowerDistribution(
+                CANPort.CAN_S0, PowerConstants.kPdmCanId, PowerConstants.kPdmType));
         break;
 
       case SIM:
@@ -103,14 +109,11 @@ public class Robot extends LoggedRobot {
         break;
     }
 
-    // Initialize URCL
-    Logger.registerURCL(URCL.startExternal());
-    StatusLogger.disableAutoLogging(); // Disable REVLib's built-in logging
-    LoggedPowerDistribution.getInstance(
-        PowerConstants.kPdmCanId, PowerConstants.kPdmChannelCount, PowerConstants.kPdmType);
-
-    // Start AdvantageKit logger
+    // Start capture before REV hardware creation starts status logging.
     Logger.start();
+    if (Constants.getMode() == Mode.REAL) {
+      StatusLogger.setLogDirectory(VENDOR_LOG_DIRECTORY);
+    }
     configureCommandLogging();
 
     // Instantiate our RobotContainer. This will perform all our button bindings, and put our
@@ -178,7 +181,7 @@ public class Robot extends LoggedRobot {
 
   /** This function is called once when the robot is disabled. */
   @Override
-  public void disabledInit() {
+  public void disabledStart() {
     // Set the brakes to stop robot motion
     m_robotContainer.getDrivebase().setMotorBrake(true);
     m_robotContainer.getDrivebase().resetHeadingController();
@@ -198,7 +201,7 @@ public class Robot extends LoggedRobot {
 
   /** This autonomous runs the autonomous command selected by your {@link RobotContainer} class. */
   @Override
-  public void autonomousInit() {
+  public void autonomousStart() {
 
     // Just in case, cancel all running commands
     CommandScheduler.getInstance().cancelAll();
@@ -223,6 +226,7 @@ public class Robot extends LoggedRobot {
         if (AutoBuilder.shouldFlip()) {
           startingPose = FlippingUtil.flipFieldPose(startingPose);
         }
+        startingPose = FieldConstants.fromBlueWallPose(startingPose);
         Logger.recordOutput("Auto/StartingPose", startingPose);
         if (!m_robotContainer.getDrivebase().validatePathPlannerAutoStart(startingPose)) {
           m_autonomousCommand = null;
@@ -241,7 +245,7 @@ public class Robot extends LoggedRobot {
 
   /** This function is called once when teleop is enabled. */
   @Override
-  public void teleopInit() {
+  public void teleopStart() {
     // This makes sure that the autonomous stops running when
     // teleop starts running. If you want the autonomous to
     // continue until interrupted by another command, remove
@@ -285,7 +289,7 @@ public class Robot extends LoggedRobot {
 
   /** This function is called once when utility mode is enabled. */
   @Override
-  public void utilityInit() {
+  public void utilityStart() {
     // Cancels all running commands at the start of utility mode.
     CommandScheduler.getInstance().cancelAll();
     m_robotContainer.getDrivebase().resetHeadingController();
