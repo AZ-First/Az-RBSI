@@ -9,34 +9,27 @@
 
 package frc.robot;
 
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.fail;
 
-import frc.robot.util.RBSIEnum.AutoType;
-import java.lang.reflect.Field;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.wpilib.command3.Scheduler;
+import org.wpilib.telemetry.MockTelemetryBackend;
+import org.wpilib.telemetry.TelemetryRegistry;
 import org.wpilib.tunable.MockTunableBackend;
 import org.wpilib.tunable.TunableRegistry;
 
 public class RobotContainerTest {
 
-  @BeforeAll
-  static void configureTunables() {
-    // These tests construct the container without RobotBase, which normally provides the backend.
-    TunableRegistry.registerBackend("", new MockTunableBackend());
-  }
-
   @Test
-  void createChoreoRobotContainer() throws ReflectiveOperationException {
-    Field autoTypeField = Constants.class.getDeclaredField("autoType");
-    autoTypeField.setAccessible(true);
-    AutoType previous = (AutoType) autoTypeField.get(null);
+  public void createManualRobotContainer() {
+    // The standalone container needs backends that the robot normally registers at startup.
+    TunableRegistry.registerBackend("", new MockTunableBackend());
+    TelemetryRegistry.registerBackend("", new MockTelemetryBackend());
     try {
-      autoTypeField.set(null, AutoType.CHOREO);
-      RobotContainer container = new RobotContainer();
-      assertNotNull(container.getAutonomousCommandChoreo());
-    } finally {
-      autoTypeField.set(null, previous);
+      new RobotContainer();
+      Scheduler.getDefault().run();
+    } catch (Exception e) {
+      fail("Failed to instantiate RobotContainer.", e);
     }
   }
 }

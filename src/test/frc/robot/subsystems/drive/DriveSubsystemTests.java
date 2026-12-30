@@ -3,19 +3,13 @@ package frc.robot.subsystems.drive;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.pathplanner.lib.auto.AutoBuilder;
-import com.pathplanner.lib.commands.PathPlannerAuto;
-import frc.robot.Constants;
-import frc.robot.Constants.AutoConstants;
-import frc.robot.FieldConstants;
 import frc.robot.subsystems.imu.Imu;
 import frc.robot.subsystems.imu.ImuIOSim;
-import frc.robot.util.RBSIEnum.AutoType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.wpilib.command3.sysid.SysIdRoutine;
 import org.wpilib.hardware.hal.HAL;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
@@ -58,6 +52,19 @@ class DriveSubsystemTests {
   }
 
   @Test
+  void sysIdCommandsRequireTheDriveMechanism() {
+    Drive drive = new Drive(new Imu(new ImuIOSim()));
+
+    var quasistatic = drive.sysIdQuasistatic(SysIdRoutine.Direction.FORWARD);
+    var dynamic = drive.sysIdDynamic(SysIdRoutine.Direction.REVERSE);
+
+    assertTrue(quasistatic.requires(drive));
+    assertTrue(dynamic.requires(drive));
+    assertEquals("Drive SysId Forward Quasistatic", quasistatic.name());
+    assertEquals("Drive SysId Reverse Dynamic", dynamic.name());
+  }
+
+  @Test
   void modulePeriodicUsesCommonOdometryPrefix() {
     ModuleIO fakeIo =
         new ModuleIO() {
@@ -78,6 +85,39 @@ class DriveSubsystemTests {
 
     assertDoesNotThrow(module::periodic);
     assertEquals(2, module.getOdometryPositions().length);
+  }
+
+  @Test
+  void disabledModuleWritesRunFromLifecycleMethodNotPeriodicCallback() {
+    Drive drive = new Drive(new Imu(new ImuIOSim()));
+    int[] driveStops = {0};
+    int[] turnStops = {0};
+    for (int i = 0; i < drive.getModules().length; i++) {
+      drive.getModules()[i] =
+          new Module(
+              new ModuleIO() {
+                @Override
+                public void setDriveOpenLoop(double output) {
+                  assertEquals(0.0, output, EPSILON);
+                  driveStops[0]++;
+                }
+
+                @Override
+                public void setTurnOpenLoop(double output) {
+                  assertEquals(0.0, output, EPSILON);
+                  turnStops[0]++;
+                }
+              },
+              i);
+    }
+
+    drive.rbsiPeriodic();
+    assertEquals(0, driveStops[0]);
+    assertEquals(0, turnStops[0]);
+
+    drive.stopForDisable();
+    assertEquals(4, driveStops[0]);
+    assertEquals(4, turnStops[0]);
   }
 
   @Test
@@ -107,61 +147,32 @@ class DriveSubsystemTests {
     drive.updateDisabledCoastState(false, true, 1.50, 0.0, stationaryPositions);
     assertFalse(drive.isDisabledCoast(1.50));
   }
-
-  @Test
-  void pathPlannerLoadsExampleAutoAndGeneratesItsTrajectory() throws Exception {
-    var autoTypeField = Constants.class.getDeclaredField("autoType");
-    autoTypeField.setAccessible(true);
-    Object previousAutoType = autoTypeField.get(null);
-    try {
-      autoTypeField.set(null, AutoType.PATHPLANNER);
-      new Drive(new Imu(new ImuIOSim()));
-      var selected = AutoBuilder.buildAutoChooser("Test").getSelected();
-      var auto = assertInstanceOf(PathPlannerAuto.class, selected);
-      assertEquals("Test", auto.getName());
-      Pose2d centeredStart = FieldConstants.fromBlueWallPose(auto.getStartingPose());
-      assertEquals(FieldConstants.fieldLength / 2.0 - 9.35, centeredStart.getX(), EPSILON);
-      assertEquals(FieldConstants.fieldWidth / 2.0 - 6.18, centeredStart.getY(), EPSILON);
-      assertEquals(-1.0, centeredStart.getRotation().getCos(), EPSILON);
-
-      var paths = PathPlannerAuto.getPathGroupFromAutoFile("Test");
-      assertEquals(1, paths.size());
-      var trajectory =
-          paths.getFirst().getIdealTrajectory(AutoConstants.kPathPlannerConfig).orElseThrow();
-      assertTrue(Double.isFinite(trajectory.getTotalTimeSeconds()));
-      assertTrue(trajectory.getTotalTimeSeconds() > 0.0);
-      assertEquals(8.18, trajectory.getEndState().pose.getX(), EPSILON);
-      assertEquals(6.18, trajectory.getEndState().pose.getY(), EPSILON);
-    } finally {
-      autoTypeField.set(null, previousAutoType);
-      AutoBuilder.resetForTesting();
-    }
-  }
-
-  @Test
-  void pathPlannerStartResetsWhenVisionIsMissingAndTreatsCenterAsValid() {
-    Pose2d pathStart = new Pose2d(4.0, 6.0, Rotation2d.ZERO);
-
-    assertEquals(
-        Drive.PathPlannerStartAction.RESET_TO_PATH_START,
-        Drive.determinePathPlannerStartAction(
-            new Pose2d(6.0, 6.0, Rotation2d.ZERO), pathStart, false, 0.5));
-    assertEquals(
-        Drive.PathPlannerStartAction.BLOCK_AUTO,
-        Drive.determinePathPlannerStartAction(Pose2d.ZERO, pathStart, true, 0.5));
-  }
-
-  @Test
-  void pathPlannerStartUsesNearbyVisionAndBlocksDistantVision() {
-    Pose2d pathStart = new Pose2d(4.0, 6.0, Rotation2d.ZERO);
-
-    assertEquals(
-        Drive.PathPlannerStartAction.USE_VISION_POSE,
-        Drive.determinePathPlannerStartAction(
-            new Pose2d(4.4, 6.0, Rotation2d.ZERO), pathStart, true, 0.5));
-    assertEquals(
-        Drive.PathPlannerStartAction.BLOCK_AUTO,
-        Drive.determinePathPlannerStartAction(
-            new Pose2d(4.6, 6.0, Rotation2d.ZERO), pathStart, true, 0.5));
-  }
+  // Commands V3 deferred: PathPlanner start-pose policy tests
+  //   @Test
+  //   void pathPlannerStartResetsWhenVisionIsMissingOrEstimatorIsUninitialized() {
+  //     Pose2d pathStart = new Pose2d(4.0, 6.0, Rotation2d.kZero);
+  //
+  //     assertEquals(
+  //         Drive.PathPlannerStartAction.RESET_TO_PATH_START,
+  //         Drive.determinePathPlannerStartAction(
+  //             new Pose2d(6.0, 6.0, Rotation2d.kZero), pathStart, false, 0.5));
+  //     assertEquals(
+  //         Drive.PathPlannerStartAction.RESET_TO_PATH_START,
+  //         Drive.determinePathPlannerStartAction(Pose2d.ZERO, pathStart, true, 0.5));
+  //   }
+  //
+  //   @Test
+  //   void pathPlannerStartUsesNearbyVisionAndBlocksDistantVision() {
+  //     Pose2d pathStart = new Pose2d(4.0, 6.0, Rotation2d.kZero);
+  //
+  //     assertEquals(
+  //         Drive.PathPlannerStartAction.USE_VISION_POSE,
+  //         Drive.determinePathPlannerStartAction(
+  //             new Pose2d(4.4, 6.0, Rotation2d.kZero), pathStart, true, 0.5));
+  //     assertEquals(
+  //         Drive.PathPlannerStartAction.BLOCK_AUTO,
+  //         Drive.determinePathPlannerStartAction(
+  //             new Pose2d(4.6, 6.0, Rotation2d.kZero), pathStart, true, 0.5));
+  //   }
+  // End deferred integration.
 }

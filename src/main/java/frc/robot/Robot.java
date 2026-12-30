@@ -17,29 +17,26 @@
 
 package frc.robot;
 
-import com.pathplanner.lib.auto.AutoBuilder;
-import com.pathplanner.lib.commands.PathPlannerAuto;
-import com.pathplanner.lib.util.FlippingUtil;
 import com.revrobotics.util.StatusLogger;
 import frc.robot.Constants.PowerConstants;
 import frc.robot.util.RBSIEnum.Mode;
 import frc.robot.util.VirtualSubsystem;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
-import java.util.LinkedHashSet;
 import org.littletonrobotics.junction.LogFileUtil;
 import org.littletonrobotics.junction.LoggedRobot;
 import org.littletonrobotics.junction.Logger;
 import org.littletonrobotics.junction.networktables.NT4Publisher;
 import org.littletonrobotics.junction.wpilog.WPILOGReader;
 import org.littletonrobotics.junction.wpilog.WPILOGWriter;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.CommandScheduler;
+import org.wpilib.command3.Command;
+import org.wpilib.command3.Scheduler;
+import org.wpilib.command3.SchedulerEvent;
 import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.DriverStationErrors;
 import org.wpilib.driverstation.MatchState;
 import org.wpilib.hardware.bus.CANPort;
 import org.wpilib.hardware.power.PowerDistribution;
-import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.system.Timer;
 
 /**
@@ -57,7 +54,6 @@ public class Robot extends LoggedRobot {
   private Timer m_disabledTimer;
   private int timingLogLoops = 0;
   private final ArrayList<String> commandEvents = new ArrayList<>();
-  private final LinkedHashSet<Command> activeCommands = new LinkedHashSet<>();
   private final IdentityHashMap<Command, Integer> commandIds = new IdentityHashMap<>();
   private int nextCommandId = 1;
 
@@ -114,7 +110,7 @@ public class Robot extends LoggedRobot {
     if (Constants.getMode() == Mode.REAL) {
       StatusLogger.setLogDirectory(VENDOR_LOG_DIRECTORY);
     }
-    configureCommandLogging();
+    Scheduler.getDefault().addEventListener(this::recordCommandEvent);
 
     // Instantiate our RobotContainer. This will perform all our button bindings, and put our
     // autonomous chooser on the dashboard.
@@ -134,14 +130,18 @@ public class Robot extends LoggedRobot {
     VirtualSubsystem.periodicAll();
     final long t2 = System.nanoTime();
 
-    // Runs the Scheduler. This is responsible for polling buttons, adding
-    // newly-scheduled commands, running already-scheduled commands, removing
-    // finished or interrupted commands, and running subsystem periodic() methods.
+    // Runs the Scheduler. It executes explicitly registered periodic callbacks,
+    // polls buttons, and advances commands. V3 Mechanism has no automatic
+    // subsystem periodic() hook; RBSIMechanism registers its own callback.
     // This must be called from the robot's periodic block in order for anything in
     // the Command-based framework to work.
-    CommandScheduler.getInstance().run();
+    Scheduler.getDefault().run();
+    Logger.recordOutput("Commands/Scheduler", Scheduler.getDefault());
     Logger.recordOutput(
-        "Commands/Active", activeCommands.stream().map(this::commandLabel).toArray(String[]::new));
+        "Commands/Active",
+        Scheduler.getDefault().getRunningCommands().stream()
+            .map(this::commandLabel)
+            .toArray(String[]::new));
     Logger.recordOutput("Commands/Events", commandEvents.toArray(String[]::new));
     commandEvents.clear();
     final long t3 = System.nanoTime();
@@ -154,34 +154,41 @@ public class Robot extends LoggedRobot {
     }
   }
 
-  private void configureCommandLogging() {
-    CommandScheduler scheduler = CommandScheduler.getInstance();
-    scheduler.onCommandInitialize(command -> {
-      activeCommands.add(command);
-      commandEvents.add("Initialize " + commandLabel(command));
-    });
-    scheduler.onCommandFinish(command -> {
-      activeCommands.remove(command);
-      commandEvents.add("Finish " + commandLabel(command));
-    });
-    scheduler.onCommandInterrupt((command, interruptor) -> {
-      activeCommands.remove(command);
+  private void recordCommandEvent(SchedulerEvent event) {
+    // Mounted and Yielded occur for every running command each cycle; the scheduler snapshot
+    // records that ongoing state. Keep transitions, including one-shot commands, in the event log.
+    if (event instanceof SchedulerEvent.Mounted || event instanceof SchedulerEvent.Yielded) {
+      return;
+    }
+    if (event instanceof SchedulerEvent.Scheduled scheduled) {
+      commandEvents.add("Scheduled " + commandLabel(scheduled.command()));
+    } else if (event instanceof SchedulerEvent.Completed completed) {
+      commandEvents.add("Completed " + commandLabel(completed.command()));
+    } else if (event instanceof SchedulerEvent.CompletedWithError failed) {
+      commandEvents.add("Failed " + commandLabel(failed.command()) + ": " + failed.error());
+    } else if (event instanceof SchedulerEvent.Interrupted interrupted) {
       commandEvents.add(
-          "Interrupt "
-              + commandLabel(command)
-              + interruptor.map(value -> " by " + commandLabel(value)).orElse(""));
-    });
+          "Interrupted "
+              + commandLabel(interrupted.command())
+              + " by "
+              + commandLabel(interrupted.interrupter()));
+    } else if (event instanceof SchedulerEvent.Canceled canceled) {
+      commandEvents.add("Canceled " + commandLabel(canceled.command()));
+    } else if (event instanceof SchedulerEvent.ForkFailure failure) {
+      commandEvents.add(
+          "Fork failed " + commandLabel(failure.command()) + ": " + failure.failures());
+    }
   }
 
   private String commandLabel(Command command) {
-    return command.getName()
-        + "#"
-        + commandIds.computeIfAbsent(command, ignored -> nextCommandId++);
+    return command.name() + "#" + commandIds.computeIfAbsent(command, ignored -> nextCommandId++);
   }
 
   /** This function is called once when the robot is disabled. */
   @Override
   public void disabledStart() {
+    Scheduler.getDefault().cancelAll();
+    m_robotContainer.stopActuators();
     // Set the brakes to stop robot motion
     m_robotContainer.getDrivebase().setMotorBrake(true);
     m_robotContainer.getDrivebase().resetHeadingController();
@@ -192,6 +199,10 @@ public class Robot extends LoggedRobot {
   /** This function is called periodically when disabled. */
   @Override
   public void disabledPeriodic() {
+    // Keep module outputs stopped while disabled; this actuator write belongs to the
+    // disabled lifecycle rather than a V3 scheduler periodic callback.
+    m_robotContainer.getDrivebase().stopForDisable();
+
     // After WHEEL_LOCK_TIME has elapsed, release the drive brakes
     if (m_disabledTimer.hasElapsed(Constants.DrivebaseConstants.kWheelLockTimeSecs)) {
       m_robotContainer.getDrivebase().setMotorBrake(false);
@@ -204,38 +215,53 @@ public class Robot extends LoggedRobot {
   public void autonomousStart() {
 
     // Just in case, cancel all running commands
-    CommandScheduler.getInstance().cancelAll();
+    Scheduler.getDefault().cancelAll();
     m_robotContainer.getDrivebase().setMotorBrake(true);
     m_robotContainer.getDrivebase().resetHeadingController();
 
-    // Do not zero the gyro here. PathPlanner and Choreo reset through Drive.resetPose(...), which
-    // aligns the pose estimator to the selected auto's start while preserving the gyro reference.
     m_autonomousCommand =
         switch (Constants.getAutoType()) {
           case MANUAL -> m_robotContainer.getManualAuto();
-          case PATHPLANNER -> m_robotContainer.getAutonomousCommandPathPlanner();
-          case CHOREO -> m_robotContainer.getAutonomousCommandChoreo();
+          case PATHPLANNER, CHOREO -> {
+            DriverStationErrors.reportWarning(
+                "Selected autonomous framework is unavailable on the Commands V3 branch.", false);
+            yield null;
+          }
           default ->
               throw new RuntimeException(
                   "Incorrect AUTO type selected in Constants: " + Constants.getAutoType());
         };
 
-    if (m_autonomousCommand instanceof PathPlannerAuto pathPlannerAuto) {
-      Pose2d startingPose = pathPlannerAuto.getStartingPose();
-      if (startingPose != null) {
-        if (AutoBuilder.shouldFlip()) {
-          startingPose = FlippingUtil.flipFieldPose(startingPose);
-        }
-        startingPose = FieldConstants.fromBlueWallPose(startingPose);
-        Logger.recordOutput("Auto/StartingPose", startingPose);
-        if (!m_robotContainer.getDrivebase().validatePathPlannerAutoStart(startingPose)) {
-          m_autonomousCommand = null;
-        }
-      }
-    }
-
+    // Commands V3 deferred: PathPlanner and Choreo auto selection and PathPlanner preflight
+    //     // Do not zero the gyro here. PathPlanner and Choreo reset through Drive.resetPose(...),
+    // which
+    //     // aligns the pose estimator to the selected auto's start while preserving the gyro
+    // reference.
+    //     m_autonomousCommand =
+    //         switch (Constants.getAutoType()) {
+    //           case MANUAL -> m_robotContainer.getManualAuto();
+    //           case PATHPLANNER -> m_robotContainer.getAutonomousCommandPathPlanner();
+    //           case CHOREO -> m_robotContainer.getAutonomousCommandChoreo();
+    //           default ->
+    //               throw new RuntimeException(
+    //                   "Incorrect AUTO type selected in Constants: " + Constants.getAutoType());
+    //         };
+    //
+    //     if (m_autonomousCommand instanceof PathPlannerAuto pathPlannerAuto) {
+    //       Pose2d startingPose = pathPlannerAuto.getStartingPose();
+    //       if (startingPose != null) {
+    //         if (AutoBuilder.shouldFlip()) {
+    //           startingPose = FlippingUtil.flipFieldPose(startingPose);
+    //         }
+    //         Logger.recordOutput("Auto/StartingPose", startingPose);
+    //         if (!m_robotContainer.getDrivebase().validatePathPlannerAutoStart(startingPose)) {
+    //           m_autonomousCommand = null;
+    //         }
+    //       }
+    //     }
+    // End deferred integration.
     if (m_autonomousCommand != null) {
-      CommandScheduler.getInstance().schedule(m_autonomousCommand);
+      Scheduler.getDefault().schedule(m_autonomousCommand);
     }
   }
 
@@ -251,7 +277,7 @@ public class Robot extends LoggedRobot {
     // continue until interrupted by another command, remove
     // this line or comment it out.
     if (m_autonomousCommand != null) {
-      m_autonomousCommand.cancel();
+      Scheduler.getDefault().cancel(m_autonomousCommand);
       m_autonomousCommand = null;
     }
     m_robotContainer.getDrivebase().setMotorBrake(true);
@@ -291,7 +317,7 @@ public class Robot extends LoggedRobot {
   @Override
   public void utilityStart() {
     // Cancels all running commands at the start of utility mode.
-    CommandScheduler.getInstance().cancelAll();
+    Scheduler.getDefault().cancelAll();
     m_robotContainer.getDrivebase().resetHeadingController();
   }
 

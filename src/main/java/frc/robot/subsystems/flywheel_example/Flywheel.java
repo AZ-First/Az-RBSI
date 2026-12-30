@@ -15,17 +15,18 @@ import static org.wpilib.units.Units.Seconds;
 import static org.wpilib.units.Units.Volts;
 
 import frc.robot.Constants;
-import frc.robot.util.RBSISubsystem;
+import frc.robot.util.RBSIMechanism;
 import org.littletonrobotics.junction.AutoLogOutput;
 import org.littletonrobotics.junction.Logger;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.sysid.SysIdRoutine;
+import org.wpilib.command3.Command;
+import org.wpilib.command3.sysid.SysIdRoutine;
 import org.wpilib.math.util.UnitConversions;
 import org.wpilib.system.RobotController;
 
-public class Flywheel extends RBSISubsystem {
+public class Flywheel extends RBSIMechanism {
   private final FlywheelIO io;
   private final FlywheelIOInputsAutoLogged inputs = new FlywheelIOInputsAutoLogged();
+
   private final SysIdRoutine voltageSysId;
   private final SysIdRoutine dutyCycleSysId;
 
@@ -46,12 +47,12 @@ public class Flywheel extends RBSISubsystem {
         break;
     }
 
-    // Configure SysId routines. The voltage routine is the preferred source for kS/kV/kA fits.
+    // Direct voltage is preferred for kS/kV/kA fits; duty cycle is useful for comparison.
     voltageSysId = createSysIdRoutine("FlywheelVoltage", this::runVolts);
     dutyCycleSysId = createSysIdRoutine("FlywheelDutyCycle", this::runDutyCycleForSysIdVolts);
   }
 
-  /** Periodic function -- inherits timing logic from RBSISubsystem */
+  /** Periodic function -- inherits timing logic from RBSIMechanism */
   @Override
   protected void rbsiPeriodic() {
     io.updateInputs(inputs);
@@ -98,42 +99,28 @@ public class Flywheel extends RBSISubsystem {
     io.stop();
   }
 
-  /** Returns a command to run a quasistatic test in the specified direction. */
-  public Command sysIdQuasistatic(SysIdRoutine.Direction direction) {
-    return sysIdVoltageQuasistatic(direction);
-  }
-
-  /** Returns a command to run a dynamic test in the specified direction. */
-  public Command sysIdDynamic(SysIdRoutine.Direction direction) {
-    return sysIdVoltageDynamic(direction);
-  }
-
-  /** Returns a command to run a direct-voltage quasistatic test. */
+  /** Returns a direct-voltage quasistatic test. */
   public Command sysIdVoltageQuasistatic(SysIdRoutine.Direction direction) {
-    return voltageSysId
-        .quasistatic(direction)
-        .withName("Flywheel SysId Voltage " + directionLabel(direction) + " Quasistatic");
+    return Command.sequence(voltageSysId.quasistatic(direction))
+        .named("Flywheel SysId Voltage " + directionLabel(direction) + " Quasistatic");
   }
 
-  /** Returns a command to run a direct-voltage dynamic test. */
+  /** Returns a direct-voltage dynamic test. */
   public Command sysIdVoltageDynamic(SysIdRoutine.Direction direction) {
-    return voltageSysId
-        .dynamic(direction)
-        .withName("Flywheel SysId Voltage " + directionLabel(direction) + " Dynamic");
+    return Command.sequence(voltageSysId.dynamic(direction))
+        .named("Flywheel SysId Voltage " + directionLabel(direction) + " Dynamic");
   }
 
-  /** Returns a command to run a duty-cycle quasistatic test. */
+  /** Returns a duty-cycle quasistatic test. */
   public Command sysIdDutyCycleQuasistatic(SysIdRoutine.Direction direction) {
-    return dutyCycleSysId
-        .quasistatic(direction)
-        .withName("Flywheel SysId Duty Cycle " + directionLabel(direction) + " Quasistatic");
+    return Command.sequence(dutyCycleSysId.quasistatic(direction))
+        .named("Flywheel SysId Duty Cycle " + directionLabel(direction) + " Quasistatic");
   }
 
-  /** Returns a command to run a duty-cycle dynamic test. */
+  /** Returns a duty-cycle dynamic test. */
   public Command sysIdDutyCycleDynamic(SysIdRoutine.Direction direction) {
-    return dutyCycleSysId
-        .dynamic(direction)
-        .withName("Flywheel SysId Duty Cycle " + directionLabel(direction) + " Dynamic");
+    return Command.sequence(dutyCycleSysId.dynamic(direction))
+        .named("Flywheel SysId Duty Cycle " + directionLabel(direction) + " Dynamic");
   }
 
   /** Returns the current velocity in RPM. */
@@ -147,11 +134,6 @@ public class Flywheel extends RBSISubsystem {
     return inputs.velocityRadPerSec;
   }
 
-  @Override
-  public int[] getPowerPorts() {
-    return io.getPowerPorts();
-  }
-
   private SysIdRoutine createSysIdRoutine(String name, java.util.function.DoubleConsumer output) {
     return new SysIdRoutine(
         new SysIdRoutine.Config(
@@ -159,7 +141,8 @@ public class Flywheel extends RBSISubsystem {
             Volts.of(kSysIdDynamicStepVoltageVolts),
             Seconds.of(kSysIdTimeoutSecs),
             state -> recordSysIdState(name, state)),
-        new SysIdRoutine.Mechanism(voltage -> output.accept(voltage.in(Volts)), null, this, name));
+        new SysIdRoutine.SysIdMechanism(
+            voltage -> output.accept(voltage.in(Volts)), null, this, name));
   }
 
   private void recordSysIdState(String routineName, SysIdRoutine.State state) {
@@ -170,5 +153,10 @@ public class Flywheel extends RBSISubsystem {
 
   private static String directionLabel(SysIdRoutine.Direction direction) {
     return direction == SysIdRoutine.Direction.FORWARD ? "Forward" : "Reverse";
+  }
+
+  @Override
+  public int[] getPowerPorts() {
+    return io.getPowerPorts();
   }
 }

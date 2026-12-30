@@ -142,6 +142,9 @@ class RobotConstantsTest {
     assertPositive(Constants.DrivebaseConstants.kDisabledVisionCoastBlendAlpha);
 
     assertPositive(Constants.FlywheelConstants.kMaxVoltage);
+    assertPositive(Constants.FlywheelConstants.kSysIdQuasistaticRampRateVoltsPerSec);
+    assertPositive(Constants.FlywheelConstants.kSysIdDynamicStepVoltageVolts);
+    assertPositive(Constants.FlywheelConstants.kSysIdTimeoutSecs);
     assertPositive(Constants.FlywheelConstants.kMotionMagicAccelerationRotPerSecSq);
     assertPositive(Constants.FlywheelConstants.kMotionMagicJerkRotPerSecCubed);
     assertPositive(Constants.FlywheelConstants.kSimGearing);

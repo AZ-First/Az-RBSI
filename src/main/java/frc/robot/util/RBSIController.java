@@ -9,10 +9,10 @@
 package frc.robot.util;
 
 import org.littletonrobotics.junction.Logger;
-import org.wpilib.command2.button.CommandDualSenseController;
-import org.wpilib.command2.button.CommandDualShock4Controller;
-import org.wpilib.command2.button.CommandXboxController;
-import org.wpilib.command2.button.Trigger;
+import org.wpilib.command3.Trigger;
+import org.wpilib.command3.button.CommandDualSenseController;
+import org.wpilib.command3.button.CommandDualShock4Controller;
+import org.wpilib.command3.button.CommandXboxController;
 import org.wpilib.driverstation.internal.DriverStationBackend;
 
 /**

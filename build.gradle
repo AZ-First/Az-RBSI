@@ -13,8 +13,6 @@ java {
     targetCompatibility = JavaVersion.VERSION_25
 }
 
-apply from: 'gradle/pathplanner-beta.gradle'
-
 sourceSets {
     test {
         java {
