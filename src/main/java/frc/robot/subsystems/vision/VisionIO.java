@@ -10,13 +10,70 @@
 package frc.robot.subsystems.vision;
 
 import frc.robot.FieldConstants;
-import org.littletonrobotics.junction.AutoLog;
+import java.nio.ByteBuffer;
+import java.util.Arrays;
+import org.littletonrobotics.junction.LogTable;
+import org.littletonrobotics.junction.inputs.LoggableInputs;
 import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.util.struct.Struct;
 
 public interface VisionIO {
-  @AutoLog
-  class VisionIOInputs {
+  class VisionIOInputs implements LoggableInputs {
+    // Match the original AdvantageKit record schema, which omitted the variable-length tag IDs.
+    private static final Struct<PoseObservation> POSE_OBSERVATION_STRUCT =
+        new Struct<>() {
+          private final PoseObservationType[] types = PoseObservationType.values();
+
+          @Override
+          public Class<PoseObservation> getTypeClass() {
+            return PoseObservation.class;
+          }
+
+          @Override
+          public String getTypeName() {
+            return "PoseObservation";
+          }
+
+          @Override
+          public int getSize() {
+            return Pose3d.struct.getSize() + 3 * Double.BYTES + 2 * Integer.BYTES;
+          }
+
+          @Override
+          public String getSchema() {
+            return "double timestamp;Pose3d pose;double ambiguity;int32 tagCount;"
+                + "double averageTagDistance;enum {MEGATAG_1=0, MEGATAG_2=1, PHOTONVISION=2} int32 type;";
+          }
+
+          @Override
+          public Struct<?>[] getNested() {
+            return new Struct<?>[] {Pose3d.struct};
+          }
+
+          @Override
+          public void pack(ByteBuffer buffer, PoseObservation observation) {
+            buffer.putDouble(observation.timestamp());
+            Pose3d.struct.pack(buffer, observation.pose());
+            buffer.putDouble(observation.ambiguity());
+            buffer.putInt(observation.tagCount());
+            buffer.putDouble(observation.averageTagDistance());
+            buffer.putInt(observation.type().ordinal());
+          }
+
+          @Override
+          public PoseObservation unpack(ByteBuffer buffer) {
+            return new PoseObservation(
+                buffer.getDouble(),
+                Pose3d.struct.unpack(buffer),
+                buffer.getDouble(),
+                buffer.getInt(),
+                buffer.getDouble(),
+                types[buffer.getInt()],
+                null);
+          }
+        };
+
     public boolean connected = false;
 
     // Latest "camera to target" observation (optional)
@@ -31,6 +88,37 @@ public interface VisionIO {
 
     // Union of tag IDs seen this loop
     public int[] tagIds = new int[0];
+
+    @Override
+    public void toLog(LogTable table) {
+      table.put("Connected", connected);
+      table.put("LatestTargetObservation", latestTargetObservation);
+      PoseObservation[] observations =
+          poseObservations == null ? new PoseObservation[0] : poseObservations;
+      table.put("PoseObservations", POSE_OBSERVATION_STRUCT, observations);
+      // The ragged array uses the same observation order and supports any number of tags.
+      table.put(
+          "PoseObservationTagIds",
+          Arrays.stream(observations).map(PoseObservation::usedTagIds).toArray(int[][]::new));
+      table.put("CenteredFieldPoses", centeredFieldPoses);
+      table.put("TagIds", tagIds);
+    }
+
+    @Override
+    public void fromLog(LogTable table) {
+      connected = table.get("Connected", connected);
+      latestTargetObservation =
+          table.get("LatestTargetObservation", TargetObservation.class, latestTargetObservation);
+      poseObservations = table.get("PoseObservations", POSE_OBSERVATION_STRUCT);
+      int[][] observationTagIds = table.get("PoseObservationTagIds", new int[0][]);
+      if (observationTagIds.length == poseObservations.length) {
+        for (int i = 0; i < poseObservations.length; i++) {
+          poseObservations[i] = poseObservations[i].withUsedTagIds(observationTagIds[i]);
+        }
+      }
+      centeredFieldPoses = table.get("CenteredFieldPoses", centeredFieldPoses);
+      tagIds = table.get("TagIds", tagIds);
+    }
   }
 
   /** Represents the angle to a simple target, not used for pose estimation. */
@@ -59,6 +147,11 @@ public interface VisionIO {
           averageTagDistance,
           type,
           usedTagIds);
+    }
+
+    private PoseObservation withUsedTagIds(int[] ids) {
+      return new PoseObservation(
+          timestamp, pose, ambiguity, tagCount, averageTagDistance, type, ids);
     }
   }
 

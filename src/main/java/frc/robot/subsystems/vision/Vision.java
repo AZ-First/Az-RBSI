@@ -49,7 +49,7 @@ public class Vision extends VirtualSubsystem {
 
   // Declare the Vision IO
   private final VisionIO[] io;
-  private final VisionIOInputsAutoLogged[] inputs;
+  private final VisionIO.VisionIOInputs[] inputs;
 
   /** Vision Consumer definition */
   @FunctionalInterface
@@ -107,9 +107,9 @@ public class Vision extends VirtualSubsystem {
     this.consumer = consumer;
     this.io = io;
 
-    this.inputs = new VisionIOInputsAutoLogged[io.length];
+    this.inputs = new VisionIO.VisionIOInputs[io.length];
     for (int i = 0; i < io.length; i++) {
-      inputs[i] = new VisionIOInputsAutoLogged();
+      inputs[i] = new VisionIO.VisionIOInputs();
     }
 
     this.lastAcceptedTsPerCam = new double[io.length];

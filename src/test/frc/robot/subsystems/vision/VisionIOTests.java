@@ -7,9 +7,16 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import frc.robot.FieldConstants;
+import frc.robot.subsystems.vision.VisionIO.PoseObservation;
+import frc.robot.subsystems.vision.VisionIO.PoseObservationType;
+import frc.robot.subsystems.vision.VisionIO.VisionIOInputs;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import org.junit.jupiter.api.Test;
 import org.littletonrobotics.junction.LogTable;
+import org.littletonrobotics.junction.LogTable.LogValue;
 import org.wpilib.math.geometry.Pose3d;
+import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.util.UnitConversions;
 
 class VisionIOTests {
@@ -76,15 +83,77 @@ class VisionIOTests {
   @Test
   void visionLogDistinguishesCenteredPosesFromLegacyPoses() {
     LogTable log = new LogTable(0);
-    VisionIOInputsAutoLogged replayed = new VisionIOInputsAutoLogged();
+    VisionIOInputs replayed = new VisionIOInputs();
     replayed.fromLog(log);
     assertFalse(replayed.centeredFieldPoses);
 
-    VisionIOInputsAutoLogged live = new VisionIOInputsAutoLogged();
+    VisionIOInputs live = new VisionIOInputs();
     live.centeredFieldPoses = true;
     live.toLog(log);
     replayed.fromLog(log);
     assertTrue(replayed.centeredFieldPoses);
+  }
+
+  @Test
+  void visionLogRestoresTagIdsForEachObservation() {
+    VisionIOInputs live = new VisionIOInputs();
+    live.tagIds = new int[] {2, 4, 7};
+    live.poseObservations =
+        new PoseObservation[] {
+          new PoseObservation(
+              1.0, Pose3d.ZERO, 0.1, 2, 3.0, PoseObservationType.MEGATAG_1, new int[] {7, 2}),
+          new PoseObservation(
+              2.0, Pose3d.ZERO, 0.0, 0, 3.0, PoseObservationType.MEGATAG_2, new int[0]),
+          new PoseObservation(
+              3.0, Pose3d.ZERO, 0.2, 1, 4.0, PoseObservationType.PHOTONVISION, new int[] {4})
+        };
+    LogTable log = new LogTable(0);
+    live.toLog(log);
+
+    LogTable replayLog = new LogTable(0);
+    log.getAll(true).forEach(replayLog::put);
+    VisionIOInputs replayed = new VisionIOInputs();
+    replayed.fromLog(replayLog);
+    assertArrayEquals(live.tagIds, replayed.tagIds);
+    assertEquals(3, replayed.poseObservations.length);
+    for (int i = 0; i < live.poseObservations.length; i++) {
+      assertEquals(live.poseObservations[i].timestamp(), replayed.poseObservations[i].timestamp());
+      assertEquals(live.poseObservations[i].type(), replayed.poseObservations[i].type());
+      assertArrayEquals(
+          live.poseObservations[i].usedTagIds(), replayed.poseObservations[i].usedTagIds());
+    }
+
+    live.poseObservations = new PoseObservation[0];
+    live.toLog(log);
+    replayed.fromLog(log);
+    assertEquals(0, replayed.poseObservations.length);
+  }
+
+  @Test
+  void visionLogReadsLegacyObservationWithoutInventingTagIds() {
+    Pose3d pose = new Pose3d(1.2, 2.3, 0.4, Rotation3d.ZERO);
+    ByteBuffer legacy =
+        ByteBuffer.allocate(Pose3d.struct.getSize() + 32).order(ByteOrder.LITTLE_ENDIAN);
+    legacy.putDouble(1.25);
+    Pose3d.struct.pack(legacy, pose);
+    legacy.putDouble(0.12).putInt(2).putDouble(3.5).putInt(2);
+
+    LogTable log = new LogTable(0);
+    log.put("PoseObservations", new LogValue(legacy.array(), "struct:PoseObservation[]"));
+    log.put("TagIds", new int[] {1, 2, 3});
+    VisionIOInputs replayed = new VisionIOInputs();
+    replayed.fromLog(log);
+
+    assertEquals(1, replayed.poseObservations.length);
+    PoseObservation observation = replayed.poseObservations[0];
+    assertEquals(1.25, observation.timestamp());
+    assertEquals(pose, observation.pose());
+    assertEquals(0.12, observation.ambiguity());
+    assertEquals(2, observation.tagCount());
+    assertEquals(3.5, observation.averageTagDistance());
+    assertEquals(PoseObservationType.PHOTONVISION, observation.type());
+    assertArrayEquals(new int[0], observation.usedTagIds());
+    assertArrayEquals(new int[] {1, 2, 3}, replayed.tagIds);
   }
 
   @Test
